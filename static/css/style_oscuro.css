@@ -2608,6 +2608,30 @@ input[type="checkbox"] {
     white-space: nowrap;
 }
 
+.ticket-sort-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.ticket-sort-link:hover,
+.ticket-sort-link.is-active {
+    color: #79baff;
+}
+
+.ticket-sort-indicator {
+    color: #1685ff;
+    font-size: 9px;
+    line-height: 1;
+}
+
+.ticket-sort-neutral {
+    color: #75849a;
+    opacity: .75;
+}
+
 .tickets-data-table td {
     padding: 13px 12px;
     border-bottom: 1px solid #303c4e;
@@ -3429,13 +3453,13 @@ input[type="checkbox"] {
 }
 
 .kanban-resumen-icon.progreso {
-    color: #59d7f2;
-    background: #10536b;
+    color: #75edaa;
+    background: #14513b;
 }
 
 .kanban-resumen-icon.cerrado {
-    color: #64e7a2;
-    background: #17472f;
+    color: #d7a2ff;
+    background: #452368;
 }
 
 .kanban-resumen-total {
@@ -3518,13 +3542,13 @@ input[type="checkbox"] {
 }
 
 .kanban-estado-icon.progreso {
-    color: #59d7f2;
-    background: #10536b;
+    color: #75edaa;
+    background: #14513b;
 }
 
 .kanban-estado-icon.cerrado {
-    color: #64e7a2;
-    background: #17472f;
+    color: #d7a2ff;
+    background: #452368;
 }
 
 /* CONTADOR */
@@ -3573,11 +3597,11 @@ input[type="checkbox"] {
 }
 
 .kanban-en-progreso .kanban-tarjeta {
-    border-left-color: #59d7f2;
+    border-left-color: #64e7a2;
 }
 
 .kanban-cerrado .kanban-tarjeta {
-    border-left-color: #64e7a2;
+    border-left-color: #c79aff;
 }
 
 .kanban-tarjeta:hover {
@@ -3649,6 +3673,7 @@ input[type="checkbox"] {
     overflow-wrap: anywhere;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
+    line-clamp: 3;
 }
 
 /* DETALLES */
@@ -3863,6 +3888,20 @@ input[type="checkbox"] {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 21px;
+}
+
+.sla-active-field label {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.sla-active-field input[type="checkbox"] {
+    width: 16px;
+    min-height: 16px;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--blue-light);
 }
 
 .usuario-form-field {
@@ -5521,41 +5560,41 @@ input[type="checkbox"] {
 /* Grupo Estado En Progreso */
 
 .kanban-columna.kanban-en-progreso {
-    border-color: #267087;
-    border-top: 3px solid #59d7f2;
-    background: linear-gradient(180deg, rgba(16, 83, 107, .28), rgba(21, 30, 44, .96) 150px);
+    border-color: #21734f;
+    border-top: 3px solid #64e7a2;
+    background: linear-gradient(180deg, rgba(20, 81, 59, .28), rgba(21, 30, 44, .96) 150px);
 }
 
 .kanban-en-progreso .kanban-columna-cabecera {
-    border-bottom-color: #267087;
+    border-bottom-color: #21734f;
 }
 
 .kanban-en-progreso .kanban-contador {
-    border-color: #267087;
-    background: #10536b;
-    color: #8ce7f5;
+    border-color: #21734f;
+    background: #14513b;
+    color: #75edaa;
 }
 
 .kanban-en-progreso .kanban-tarjeta {
-    border-color: #285768;
-    border-left-color: #59d7f2;
-    background: linear-gradient(145deg, #1d3039, #19272f);
+    border-color: #285b48;
+    border-left-color: #64e7a2;
+    background: linear-gradient(145deg, #20352c, #192923);
 }
 
 .kanban-en-progreso .kanban-tarjeta:hover {
-    border-color: #59d7f2;
+    border-color: #64e7a2;
 }
 
 .kanban-en-progreso .kanban-ticket-id {
-    border-color: #267087;
-    background: #10536b;
-    color: #8ce7f5;
+    border-color: #21734f;
+    background: #14513b;
+    color: #75edaa;
 }
 
 .kanban-columna.kanban-en-progreso.arrastre-activo {
-    border-color: #59d7f2;
-    background: linear-gradient(180deg, rgba(16, 83, 107, .45), rgba(21, 30, 44, .96) 150px);
-    box-shadow: 0 0 0 2px rgba(89, 215, 242, .16);
+    border-color: #64e7a2;
+    background: linear-gradient(180deg, rgba(20, 81, 59, .45), rgba(21, 30, 44, .96) 150px);
+    box-shadow: 0 0 0 2px rgba(100, 231, 162, .16);
 }
 
 
@@ -5563,45 +5602,45 @@ input[type="checkbox"] {
 /* Grupo Estado Cerrado */
 
 .kanban-columna.kanban-cerrado {
-    border-color: #287b59;
-    border-top: 3px solid #64e7a2;
-    background: linear-gradient(180deg, rgba(23, 71, 47, .3), rgba(21, 30, 44, .96) 150px);
+    border-color: #633397;
+    border-top: 3px solid #c79aff;
+    background: linear-gradient(180deg, rgba(69, 35, 104, .3), rgba(21, 30, 44, .96) 150px);
 }
 
 
 .kanban-cerrado .kanban-columna-cabecera {
-    border-bottom-color: #287b59;
+    border-bottom-color: #633397;
 }
 
 .kanban-cerrado .kanban-contador {
-    border-color: #287b59;
-    background: #17472f;
-    color: #85edb2;
+    border-color: #633397;
+    background: #452368;
+    color: #d7a2ff;
 }
 
 
 .kanban-cerrado .kanban-tarjeta {
-    border-color: #2e6049;
-    border-left-color: #64e7a2;
-    background: linear-gradient(145deg, #20352c, #192923);
+    border-color: #51356f;
+    border-left-color: #c79aff;
+    background: linear-gradient(145deg, #30283b, #241c2e);
 }
 
 
 .kanban-cerrado .kanban-tarjeta:hover {
-    border-color: #64e7a2;
+    border-color: #c79aff;
 }
 
 .kanban-cerrado .kanban-ticket-id {
-    border-color: #287b59;
-    background: #17472f;
-    color: #85edb2;
+    border-color: #633397;
+    background: #452368;
+    color: #d7a2ff;
 }
 
 
 .kanban-columna.kanban-cerrado.arrastre-activo {
-    border-color: #64e7a2;
-    background: linear-gradient(180deg, rgba(23, 71, 47, .46), rgba(21, 30, 44, .96) 150px);
-    box-shadow: 0 0 0 2px rgba(100, 231, 162, .16);
+    border-color: #c79aff;
+    background: linear-gradient(180deg, rgba(69, 35, 104, .46), rgba(21, 30, 44, .96) 150px);
+    box-shadow: 0 0 0 2px rgba(199, 154, 255, .16);
 }
 
 .kanban-abierto .kanban-tarjeta.kanban-actualizado,

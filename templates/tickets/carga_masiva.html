@@ -13,7 +13,7 @@
 <section class="ticket-form-card carga-masiva-card">
 <p class="instrucciones-carga">
     Orden de columnas: Fecha apertura, Fecha cierre, Título, Descripción,
-    Total HH, Tipo y Estado. Las fechas aceptan AAAA-MM-DD o DD/MM/AAAA; estado:
+    Total HH, Tipo, Tipo SLA (opcional) y Estado. Las fechas aceptan AAAA-MM-DD o DD/MM/AAAA; estado:
     Abierto, En Progreso o Cerrado (sin distinción de mayúsculas/minúsculas).
     El tipo también se puede pegar sin distinguir mayúsculas/minúsculas.
     La fecha de cierre puede quedar vacía para estados Abierto o En Progreso.
@@ -37,6 +37,7 @@
                 <th scope="col">Descripción</th>
                 <th scope="col">Total HH</th>
                 <th scope="col">Tipo</th>
+                <th scope="col">Tipo SLA</th>
                 <th scope="col">Estado</th>
             </tr>
         </thead>
@@ -47,6 +48,7 @@
 </div>
 
 <script>
+
 const camposTicket = [
     { nombre: "fecha_apertura", etiqueta: "Fecha apertura", maxLength: 10 },
     { nombre: "fecha_cierre", etiqueta: "Fecha cierre", maxLength: 10 },
@@ -57,6 +59,12 @@ const camposTicket = [
         nombre: "tipo_ticket",
         etiqueta: "Tipo",
         opciones: {{ tipos_ticket | map(attribute="NombreTipo") | list | tojson }}
+    },
+    {
+        nombre: "tipo_sla",
+        etiqueta: "Tipo SLA (opcional)",
+        opcionVacia: "Sin SLA",
+        opciones: {{ tipos_sla | tojson }}
     },
     {
         nombre: "estado",
@@ -87,12 +95,12 @@ function agregarFila(valores = []) {
         if (campo.opciones) {
             const opcionInicial = document.createElement("option");
             opcionInicial.value = "";
-            opcionInicial.textContent = "Seleccionar...";
+            opcionInicial.textContent = campo.opcionVacia || "Seleccionar...";
             control.appendChild(opcionInicial);
             campo.opciones.forEach((opcion) => {
                 const elementoOpcion = document.createElement("option");
-                elementoOpcion.value = opcion;
-                elementoOpcion.textContent = opcion;
+                elementoOpcion.value = Array.isArray(opcion) ? opcion[0] : opcion;
+                elementoOpcion.textContent = Array.isArray(opcion) ? opcion[1] : opcion;
                 control.appendChild(elementoOpcion);
             });
         } else {
@@ -194,7 +202,10 @@ function aplicarValorPegado(control, valor) {
 
     const valorNormalizado = valor.trim();
     const opcion = Array.from(control.options).find(
-        (elemento) => elemento.value.toLowerCase() === valorNormalizado.toLowerCase()
+        (elemento) => (
+            elemento.value.toLowerCase() === valorNormalizado.toLowerCase()
+            || elemento.textContent.toLowerCase() === valorNormalizado.toLowerCase()
+        )
     );
     if (opcion) {
         control.value = opcion.value;

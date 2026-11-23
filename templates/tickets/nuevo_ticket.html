@@ -1,17 +1,13 @@
 
 {% extends 'base.html' %}
-
 {% block title %}
 {{ 'Editar Ticket' if modo_edicion else 'Nuevo Ticket' }} | Registro de Actividades
 {% endblock %}
-
 {% block content %}
 
 <div class="ticket-page">
-
     <!-- ENCABEZADO -->
     <div class="ticket-page-header">
-
         <div>
             <span class="ticket-eyebrow">
                 REGISTRO DE ACTIVIDADES
@@ -34,46 +30,32 @@
             <span class="action-arrow">→</span>
         </a>
         {% endif %}
-
     </div>
-
 
     <!-- ERRORES DE VALIDACIÓN -->
     {% if errores %}
-
     <div class="ticket-errors" role="alert">
-
         <div class="ticket-message-icon">!</div>
-
         <div>
             <strong>Revisa los siguientes campos:</strong>
-
             <ul>
                 {% for error in errores %}
                 <li>{{ error }}</li>
                 {% endfor %}
             </ul>
         </div>
-
     </div>
-
     {% endif %}
-
 
     <!-- FORMULARIO -->
     <section class="ticket-form-card">
-
         <div class="ticket-form-heading">
-
             <div class="ticket-form-icon">▤</div>
-
             <div>
                 <h3>Información del ticket</h3>
                 <p>Completa los campos del formulario</p>
             </div>
-
         </div>
-
 
         <form
             id="ticketForm"
@@ -81,123 +63,102 @@
             method="POST"
             class="ticket-form">
 
-
             <!-- FILA 1: FECHAS -->
-
             <div class="ticket-form-grid">
-
                 <div class="ticket-field">
-
                     <label for="fecha_apertura">
                         Fecha de apertura
                         <span class="required">*</span>
                     </label>
-
                     <input
                         type="date"
                         id="fecha_apertura"
                         name="fecha_apertura"
                         required
                         value="{{ valores.get('fecha_apertura', fecha.strftime('%Y-%m-%d')) }}">
-
                 </div>
 
-
                 <div class="ticket-field">
-
                     <label for="fecha_cierre">
                         Fecha de cierre
                         <span class="optional">(según estado)</span>
                     </label>
-
                     <input
                         type="date"
                         id="fecha_cierre"
                         name="fecha_cierre"
                         value="{{ valores.get('fecha_cierre', '') }}">
-
                     <small>
                         Obligatoria únicamente para tickets cerrados.
                     </small>
-
                 </div>
 
-
                 <!-- FILA 2: ESTADO Y TIPO -->
-
                 <div class="ticket-field">
-
                     <label for="estado">
                         Estado
                         <span class="required">*</span>
                     </label>
-
                     <select id="estado" name="estado" required>
-
                         <option value=""
                             {% if not valores.get('estado') %}selected{% endif %}
                             disabled>
                             Selecciona un estado
                         </option>
-
                         <option value="Abierto"
                             {% if valores.get('estado') == 'Abierto' %}selected{% endif %}>
                             Abierto
                         </option>
-
                         <option value="En Progreso"
                             {% if valores.get('estado') == 'En Progreso' %}selected{% endif %}>
                             En Progreso
                         </option>
-
                         <option value="Cerrado"
                             {% if valores.get('estado') == 'Cerrado' %}selected{% endif %}>
                             Cerrado
                         </option>
-
                     </select>
-
                 </div>
 
-
                 <div class="ticket-field">
-
                     <label for="tipo_ticket">
                         Tipo de ticket
                         <span class="required">*</span>
                     </label>
-
                     <select id="tipo_ticket" name="tipo_ticket" required>
-
                         <option value=""
                             {% if not valores.get('tipo_ticket') %}selected{% endif %}
                             disabled>
                             Selecciona un tipo
                         </option>
-
                         {% for tipo in tipos_ticket %}
-
                         <option value="{{ tipo.NombreTipo }}"
                             {% if valores.get('tipo_ticket') == tipo.NombreTipo %}selected{% endif %}>
                             {{ tipo.NombreTipo }}
                         </option>
-
                         {% endfor %}
-
                     </select>
-
                 </div>
 
+                {% if not modo_edicion %}
+                <div class="ticket-field">
+                    <label for="tipo_sla">Tipo de SLA <span class="optional">(opcional)</span></label>
+                    <select id="tipo_sla" name="tipo_sla">
+                        <option value="">Sin SLA</option>
+                        {% for codigo, etiqueta in tipos_sla %}
+                        <option value="{{ codigo }}" {% if valores.get('tipo_sla') == codigo %}selected{% endif %}>{{ etiqueta }}</option>
+                        {% endfor %}
+                    </select>
+                    <small>Se aplicará el tiempo configurado para tu empresa y grupo, si existe.</small>
+                </div>
+                {% endif %}
 
                 <!-- FILA 3: TÍTULO -->
-
                 <div class="ticket-field full-width">
-
                     <label for="titulo">
                         Título
                         <span class="required">*</span>
                     </label>
-
                     <input
                         type="text"
                         id="titulo"
@@ -206,36 +167,26 @@
                         required
                         placeholder="Ingresa el título del ticket"
                         value="{{ valores.get('titulo', '') }}">
-
                 </div>
 
-
                 <!-- FILA 4: DESCRIPCIÓN -->
-
                 <div class="ticket-field full-width">
-
                     <label for="descripcion">
                         Descripción
                     </label>
-
                     <textarea
                         id="descripcion"
                         name="descripcion"
                         rows="5"
                         placeholder="Describe detalladamente el requerimiento o actividad...">{{ valores.get('descripcion', '') }}</textarea>
-
                 </div>
 
-
                 <!-- FILA 5: HORAS -->
-
                 <div class="ticket-field">
-
                     <label for="total_hh">
                         Total HH
                         <span class="required">*</span>
                     </label>
-
                     <input
                         type="number"
                         id="total_hh"
@@ -246,64 +197,46 @@
                         required
                         placeholder="Ej. 2.5"
                         value="{{ valores.get('total_hh', '') }}">
-
                     <small>
                         Ingrese el total de horas hombre.
                     </small>
-
                 </div>
-
             </div>
 
-
             <!-- ACCIONES -->
-
             <div class="ticket-form-footer">
-
                 <span class="ticket-required-note">
                     <span class="required">*</span>
                     Campos obligatorios
                 </span>
-
                 <div class="ticket-form-actions">
-
                     <a class="ticket-cancel-button"
                        href="{{ url_for('tickets.listar_tickets') if modo_edicion else url_for('home.menu') }}">
                         Cancelar
                     </a>
-
                     <button type="submit" class="ticket-save-button">
                         <span>✓</span>
                         {{ 'Actualizar ticket' if modo_edicion else 'Guardar ticket' }}
                     </button>
-
                 </div>
-
             </div>
-
         </form>
-
     </section>
-
 </div>
 
 
 <!-- =====================================
      VALIDACIÓN DINÁMICA DE FECHAS
 ====================================== -->
-
 <script>
 
 document.addEventListener("DOMContentLoaded", function () {
-
     const fechaApertura = document.querySelector(
         '[name="fecha_apertura"]'
     );
-
     const fechaCierre = document.querySelector(
         '[name="fecha_cierre"]'
     );
-
     const estadoTicket = document.querySelector(
         '[name="estado"]'
     );
@@ -313,12 +246,9 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function validarFechas() {
-
         const requiereCierre = estadoTicket.value === "Cerrado";
-
         fechaCierre.required = requiereCierre;
         fechaCierre.min = fechaApertura.value || "";
-
         if (!fechaCierre.value) {
             fechaCierre.setCustomValidity("");
             return;

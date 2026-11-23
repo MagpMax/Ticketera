@@ -7,6 +7,7 @@ from config import Config
 from models import db
 from models.company import Empresa
 from models.role import Perfil
+from models.sla import SlaConfig
 from models.tipo_ticket import TipoTicket
 from models.user import User
 from models.work_group import GrupoTrabajo
@@ -82,6 +83,19 @@ with app.app_context():
         db.session.execute(text(
             'ALTER TABLE "Tickets" ADD COLUMN "IdTipoTicket" '
             'INTEGER REFERENCES "TiposTicket" ("IdTipoTicket")'
+        ))
+    if "IdSlaConfig" not in columnas_ticket:
+        db.session.execute(text(
+            'ALTER TABLE "Tickets" ADD COLUMN "IdSlaConfig" '
+            'INTEGER REFERENCES "SlaConfig" ("IdSlaConfig")'
+        ))
+    if "TipoSla" not in columnas_ticket:
+        db.session.execute(text(
+            'ALTER TABLE "Tickets" ADD COLUMN "TipoSla" VARCHAR(10)'
+        ))
+    if "TiempoRespuestaMinutos" not in columnas_ticket:
+        db.session.execute(text(
+            'ALTER TABLE "Tickets" ADD COLUMN "TiempoRespuestaMinutos" INTEGER'
         ))
 
     tipo_predeterminado = TipoTicket.query.filter_by(

@@ -6,6 +6,21 @@
 
 {% block content %}
 
+{% macro encabezado_orden(titulo, clave) %}
+<a class="ticket-sort-link{% if orden_actual == clave %} is-active{% endif %}"
+   href="{{ url_for('tickets.listar_tickets',
+                    sort=clave,
+                    direction='asc' if orden_actual != clave or direccion_actual == 'desc' else 'desc',
+                    **filtros_sin_orden) }}">
+    <span>{{ titulo }}</span>
+    {% if orden_actual == clave %}
+    <span class="ticket-sort-indicator" aria-label="Orden {{ direccion_actual }}">{{ '▲' if direccion_actual == 'asc' else '▼' }}</span>
+    {% else %}
+    <span class="ticket-sort-indicator ticket-sort-neutral" aria-hidden="true">⇅</span>
+    {% endif %}
+</a>
+{% endmacro %}
+
 <div class="tickets-page">
 
     <header class="tickets-header">
@@ -49,6 +64,8 @@
 
         <form class="tickets-filter-form" method="get"
               action="{{ url_for('tickets.listar_tickets') }}">
+            <input type="hidden" name="sort" value="{{ orden_actual }}">
+            <input type="hidden" name="direction" value="{{ direccion_actual }}">
             <div class="tickets-filter-grid">
                 <div class="tickets-field">
                     <label for="fecha_desde">Fecha desde</label>
@@ -163,18 +180,18 @@
             <table class="tickets-data-table">
                 <thead>
                     <tr>
-                        <th scope="col">N.º</th>
+                        <th scope="col">{{ encabezado_orden('N.º', 'id') }}</th>
                         {% if current_user.EsAdministrador %}
-                        <th scope="col">Usuario</th>
-                        <th scope="col">Empresa</th>
+                        <th scope="col">{{ encabezado_orden('Usuario', 'usuario') }}</th>
+                        <th scope="col">{{ encabezado_orden('Empresa', 'empresa') }}</th>
                         {% endif %}
-                        <th scope="col">Título</th>
-                        <th scope="col">Descripción</th>
-                        <th scope="col">Tipo</th>
-                        <th scope="col">Apertura</th>
-                        <th scope="col">Cierre</th>
-                        <th scope="col">Estado</th>
-                        <th scope="col">Total HH</th>
+                        <th scope="col">{{ encabezado_orden('Título', 'titulo') }}</th>
+                        <th scope="col">{{ encabezado_orden('Descripción', 'descripcion') }}</th>
+                        <th scope="col">{{ encabezado_orden('Tipo', 'tipo') }}</th>
+                        <th scope="col">{{ encabezado_orden('Apertura', 'apertura') }}</th>
+                        <th scope="col">{{ encabezado_orden('Cierre', 'cierre') }}</th>
+                        <th scope="col">{{ encabezado_orden('Estado', 'estado') }}</th>
+                        <th scope="col">{{ encabezado_orden('Total HH', 'total_hh') }}</th>
                         {% if not current_user.EsAdministrador %}
                         <th scope="col">Acción</th>
                         {% endif %}
@@ -275,5 +292,53 @@
     {% endif %}
 
 </div>
+
+<script>
+(function () {
+    const claveScroll = "tickets-sort-scroll";
+
+    document.querySelectorAll(".ticket-sort-link").forEach(function (enlace) {
+        enlace.addEventListener("click", function () {
+            sessionStorage.setItem(claveScroll, JSON.stringify({
+                x: window.scrollX,
+                y: window.scrollY
+            }));
+        });
+    });
+
+    const restaurarScroll = function () {
+        const posicionGuardada = sessionStorage.getItem(claveScroll);
+        if (!posicionGuardada) {
+            return;
+        }
+
+        sessionStorage.removeItem(claveScroll);
+        let posicion;
+        try {
+            posicion = JSON.parse(posicionGuardada);
+        } catch (error) {
+            return;
+        }
+
+        window.requestAnimationFrame(function () {
+            window.scrollTo({
+                left: posicion.x || 0,
+                top: posicion.y || 0,
+                behavior: "auto"
+            });
+        });
+    };
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", restaurarScroll);
+    } else {
+        restaurarScroll();
+    }
+
+    window.addEventListener("pageshow", function () {
+        restaurarScroll();
+    });
+})();
+</script>
 
 {% endblock %}

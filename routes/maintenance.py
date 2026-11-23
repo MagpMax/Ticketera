@@ -1,4 +1,5 @@
 from functools import wraps
+from decimal import Decimal, InvalidOperation
 
 import bcrypt
 from flask import (
@@ -18,6 +19,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from models import db
 from models.company import Empresa
 from models.role import Perfil
+from models.sla import SlaConfig, TIPOS_SLA, TIPOS_SLA_VALIDOS
 from models.ticket import Ticket
 from models.tipo_ticket import TipoTicket
 from models.user import User
@@ -383,6 +385,151 @@ def editar_tipo_ticket(tipo_id=None):
         nombre=nombre,
         errores=errores
     )
+
+
+@maintenance_bp.route("/sla")
+@login_required
+@admin_required
+def slas():
+    configuraciones = SlaConfig.query.join(Empresa).join(GrupoTrabajo).order_by(
+        Empresa.NombreEmpresa, GrupoTrabajo.NombreGrupo, SlaConfig.TipoSla
+    ).all()
+    return render_template(
+        "mantenimientos/slas.html",
+        configuraciones=configuraciones,
+        etiquetas_sla=dict(TIPOS_SLA)
+    )
+
+
+@maintenance_bp.route("/sla/nuevo", methods=["GET", "POST"])
+@maintenance_bp.route("/sla/<int:sla_id>/editar", methods=["GET", "POST"])
+@login_required
+@admin_required
+def editar_sla(sla_id=None):
+    configuracion = (
+        db.session.get(SlaConfig, sla_id)
+        if sla_id is not None else SlaConfig(Activo=True)
+    )
+    if configuracion is None:
+        abort(404)
+
+    empresas = Empresa.query.order_by(Empresa.NombreEmpresa).all()
+    empresa_id = str(configuracion.IdEmpresa or "")
+    grupo_id = str(configuracion.IdGrupo or "")
+    tipo_sla = configuracion.TipoSla or ""
+    activo = configuracion.Activo is not False
+    horas = (
+        str(Decimal(configuracion.TiempoRespuestaMinutos) / Decimal(60))
+        if configuracion.TiempoRespuestaMinutos else ""
+    )
+    errores = []
+
+    if request.method == "POST":
+        empresa_id = request.form.get("empresa_id", "").strip()
+        grupo_id = request.form.get("grupo_id", "").strip()
+        tipo_sla = request.form.get("tipo_sla", "").strip().upper()
+        horas = request.form.get("horas", "").strip().replace(",", ".")
+        activo = request.form.get("activo") == "on"
+
+        empresa = db.session.get(Empresa, int(empresa_id)) if empresa_id.isdigit() else None
+        grupo = db.session.get(GrupoTrabajo, int(grupo_id)) if grupo_id.isdigit() else None
+        if empresa is None:
+            errores.append("Selecciona una empresa válida.")
+        if grupo is None or empresa is None or grupo not in empresa.grupos:
+            errores.append("Selecciona un grupo asociado a la empresa.")
+        if tipo_sla not in TIPOS_SLA_VALIDOS:
+            errores.append("Selecciona un tipo de SLA válido.")
+
+        minutos = None
+        try:
+            horas_decimal = Decimal(horas)
+            minutos_decimal = horas_decimal * 60
+            if not horas_decimal.is_finite() or horas_decimal <= 0:
+                errores.append("El tiempo de respuesta debe ser mayor a 0 horas.")
+            elif minutos_decimal != minutos_decimal.to_integral_value():
+                errores.append("El tiempo debe equivaler a un número entero de minutos.")
+            else:
+                minutos = int(minutos_decimal)
+        except (InvalidOperation, ValueError):
+            errores.append("Ingresa un tiempo de respuesta válido en horas.")
+
+        if (
+            empresa is not None
+            and grupo is not None
+            and grupo in empresa.grupos
+            and tipo_sla in TIPOS_SLA_VALIDOS
+        ):
+            duplicado = SlaConfig.query.filter_by(
+                IdEmpresa=empresa.IdEmpresa,
+                IdGrupo=grupo.IdGrupo,
+                TipoSla=tipo_sla
+            )
+            if configuracion.IdSlaConfig:
+                duplicado = duplicado.filter(
+                    SlaConfig.IdSlaConfig != configuracion.IdSlaConfig
+                )
+            existente = duplicado.first()
+            if existente:
+                flash(
+                    "Ya existe una configuración para esa empresa, grupo y tipo de SLA. Puedes editarla aquí.",
+                    "error"
+                )
+                return redirect(url_for(
+                    "maintenance.editar_sla", sla_id=existente.IdSlaConfig
+                ))
+
+        if errores:
+            grupos = empresa.grupos if empresa else []
+            return render_template(
+                "mantenimientos/sla_form.html",
+                configuracion=configuracion, empresas=empresas, grupos=grupos,
+                empresa_id=empresa_id, grupo_id=grupo_id, tipo_sla=tipo_sla,
+                horas=horas, activo=activo, tipos_sla=TIPOS_SLA,
+                errores=errores
+            ), 400
+
+        configuracion.IdEmpresa = empresa.IdEmpresa
+        configuracion.IdGrupo = grupo.IdGrupo
+        configuracion.TipoSla = tipo_sla
+        configuracion.TiempoRespuestaMinutos = minutos
+        configuracion.Activo = activo
+        db.session.add(configuracion)
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            flash(
+                "Ya existe esa combinación de empresa, grupo y tipo de SLA. Edita el registro existente.",
+                "error"
+            )
+            return redirect(url_for("maintenance.slas"))
+        flash("Configuración de SLA guardada correctamente.")
+        return redirect(url_for("maintenance.slas"))
+
+    empresa = db.session.get(Empresa, int(empresa_id)) if empresa_id.isdigit() else None
+    return render_template(
+        "mantenimientos/sla_form.html",
+        configuracion=configuracion, empresas=empresas,
+        grupos=empresa.grupos if empresa else [],
+        empresa_id=empresa_id, grupo_id=grupo_id, tipo_sla=tipo_sla,
+        horas=horas, activo=activo, tipos_sla=TIPOS_SLA, errores=errores
+    )
+
+
+@maintenance_bp.route("/sla/<int:sla_id>/eliminar", methods=["POST"])
+@login_required
+@admin_required
+def eliminar_sla(sla_id):
+    configuracion = db.session.get(SlaConfig, sla_id)
+    if configuracion is None:
+        abort(404)
+    if Ticket.query.filter_by(IdSlaConfig=sla_id).first():
+        flash(
+            "No se puede eliminar el SLA porque está asociado a tickets. Puedes desactivarlo.",
+            "error"
+        )
+        return redirect(url_for("maintenance.slas"))
+    return _eliminar_registro(configuracion, "la configuración SLA", "maintenance.slas")
 
 
 @maintenance_bp.route("/empresas")

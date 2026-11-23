@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Editar' if configuracion.IdSlaConfig else 'Crear' }} SLA | Registro de Actividades{% endblock %}
+{% block container_class %}contenedor-mantenimientos{% endblock %}
+
+{% block content %}
+<div class="usuarios-page sla-page">
+    <div class="usuarios-header">
+        <div>
+            <span class="usuarios-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
+            <h2>{{ 'Editar SLA' if configuracion.IdSlaConfig else 'Crear SLA' }}</h2>
+            <p>Configura un tiempo de respuesta en horas para una empresa y su grupo de trabajo.</p>
+        </div>
+    </div>
+
+    {% with mensajes = get_flashed_messages(with_categories=true) %}
+        {% for categoria, mensaje in mensajes %}
+            <div class="usuarios-alert {{ categoria }}">{{ mensaje }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    {% if errores %}
+    <div class="usuarios-alert error"><strong>Revisa los siguientes campos:</strong><ul>{% for error in errores %}<li>{{ error }}</li>{% endfor %}</ul></div>
+    {% endif %}
+
+    <form method="post" class="usuario-form">
+        <div class="usuario-form-card">
+            <div class="usuario-form-heading">
+                <div class="usuario-form-icon">◷</div>
+                <div><h3>Configuración del SLA</h3><p>El tiempo ingresado se guardará convertido a minutos.</p></div>
+            </div>
+            <div class="usuario-form-grid">
+                <div class="usuario-form-field">
+                    <label for="empresa_id">Empresa <span class="required">*</span></label>
+                    <select id="empresa_id" name="empresa_id" required>
+                        <option value="">Selecciona una empresa</option>
+                        {% for empresa in empresas %}<option value="{{ empresa.IdEmpresa }}" {% if empresa_id == empresa.IdEmpresa|string %}selected{% endif %}>{{ empresa.NombreEmpresa }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="usuario-form-field">
+                    <label for="grupo_id">Grupo de trabajo <span class="required">*</span></label>
+                    <select id="grupo_id" name="grupo_id" required {% if not grupos %}disabled{% endif %}>
+                        <option value="">Selecciona un grupo</option>
+                        {% for grupo in grupos %}<option value="{{ grupo.IdGrupo }}" {% if grupo_id == grupo.IdGrupo|string %}selected{% endif %}>{{ grupo.NombreGrupo }}</option>{% endfor %}
+                    </select>
+                    <small>Solo se muestran grupos asociados a la empresa seleccionada.</small>
+                </div>
+                <div class="usuario-form-field">
+                    <label for="tipo_sla">Tipo de SLA <span class="required">*</span></label>
+                    <select id="tipo_sla" name="tipo_sla" required>
+                        <option value="">Selecciona un nivel</option>
+                        {% for codigo, etiqueta in tipos_sla %}<option value="{{ codigo }}" {% if tipo_sla == codigo %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="usuario-form-field">
+                    <label for="horas">Tiempo de respuesta (horas) <span class="required">*</span></label>
+                    <input id="horas" name="horas" type="number" min="0.000001" step="any" required value="{{ horas }}" placeholder="Ej: 4 o 1.5">
+                    <small>Debe equivaler a un número entero de minutos.</small>
+                </div>
+                <div class="usuario-form-field usuario-field-full sla-active-field">
+                    <label for="activo"><input id="activo" type="checkbox" name="activo" {% if activo %}checked{% endif %}> SLA activo</label>
+                    <small>Los SLA inactivos no se asignan a tickets nuevos.</small>
+                </div>
+            </div>
+        </div>
+        <div class="usuario-form-actions">
+            <a class="usuarios-btn usuarios-btn-secondary" href="{{ url_for('maintenance.slas') }}">Cancelar</a>
+            <button type="submit" class="usuarios-btn usuarios-btn-primary"><span>✓</span> Guardar SLA</button>
+        </div>
+    </form>
+</div>
+<script>
+(() => {
+    const empresa = document.getElementById("empresa_id");
+    const grupo = document.getElementById("grupo_id");
+    const grupoInicial = {{ grupo_id|tojson }};
+    const empresaInicial = {{ empresa_id|tojson }};
+    empresa.addEventListener("change", async () => {
+        grupo.innerHTML = '<option value="">Cargando grupos…</option>';
+        grupo.disabled = true;
+        if (!empresa.value) {
+            grupo.innerHTML = '<option value="">Selecciona una empresa primero</option>';
+            return;
+        }
+        try {
+            const respuesta = await fetch(`/mantenimientos/empresas/${empresa.value}/grupos`);
+            if (!respuesta.ok) throw new Error("No se pudieron cargar los grupos");
+            const grupos = await respuesta.json();
+            grupo.innerHTML = '<option value="">Selecciona un grupo</option>';
+            grupos.forEach(item => {
+                const opcion = document.createElement("option");
+                opcion.value = item.id;
+                opcion.textContent = item.nombre;
+                if (empresa.value === empresaInicial && String(item.id) === grupoInicial) opcion.selected = true;
+                grupo.appendChild(opcion);
+            });
+            grupo.disabled = grupos.length === 0;
+            if (grupos.length === 0) grupo.innerHTML = '<option value="">Esta empresa no tiene grupos asociados</option>';
+        } catch (error) {
+            grupo.innerHTML = '<option value="">Error al cargar grupos</option>';
+        }
+    });
+})();
+</script>
+{% endblock %}

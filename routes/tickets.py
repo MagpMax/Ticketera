@@ -22,6 +22,7 @@ from flask_login import (
     login_required,
     current_user
 )
+from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import contains_eager
 from openpyxl import Workbook
@@ -31,6 +32,7 @@ from models.ticket import Ticket
 from models import db
 from models.company import Empresa
 from models.tipo_ticket import TipoTicket
+from models.sla import SlaConfig, TIPOS_SLA, TIPOS_SLA_VALIDOS
 from models.user import User
 
 ticket_bp = Blueprint(
@@ -48,8 +50,74 @@ CAMPOS_TICKET = (
     "descripcion",
     "total_hh",
     "tipo_ticket",
+    "tipo_sla",
     "estado"
 )
+
+ORDENES_TICKET = {
+    "id": Ticket.IdTicket,
+    "usuario": User.Usuario,
+    "empresa": Empresa.NombreEmpresa,
+    "titulo": Ticket.Titulo,
+    "descripcion": Ticket.Descripcion,
+    "tipo": TipoTicket.NombreTipo,
+    "apertura": Ticket.FechaApertura,
+    "cierre": Ticket.FechaCierre,
+    "estado": Ticket.Estado,
+    "total_hh": Ticket.TotalHH
+}
+
+
+def _aplicar_orden_tickets(consulta, clave, direccion):
+    clave = clave if clave in ORDENES_TICKET else "id"
+    direccion = direccion if direccion in ("asc", "desc") else "desc"
+
+    if clave in ("usuario", "empresa") and not current_user.EsAdministrador:
+        clave = "id"
+
+    if clave == "tipo":
+        consulta = consulta.outerjoin(Ticket.tipo_ticket)
+
+    columna = ORDENES_TICKET[clave]
+    if clave in {
+        "usuario",
+        "empresa",
+        "titulo",
+        "descripcion",
+        "tipo",
+        "estado"
+    }:
+        columna = func.lower(columna)
+
+    orden = columna.asc() if direccion == "asc" else columna.desc()
+    orden_secundario = (
+        Ticket.IdTicket.asc()
+        if direccion == "asc"
+        else Ticket.IdTicket.desc()
+    )
+    return consulta.order_by(orden, orden_secundario), clave, direccion
+
+
+def _asociar_sla_al_ticket(ticket, usuario, tipo_sla):
+    if (
+        tipo_sla not in TIPOS_SLA_VALIDOS
+        or usuario is None
+        or not usuario.IdEmpresa
+        or not usuario.IdGrupo
+        or usuario.empresa is None
+        or not any(grupo.IdGrupo == usuario.IdGrupo for grupo in usuario.empresa.grupos)
+    ):
+        return
+    sla = SlaConfig.query.filter_by(
+        IdEmpresa=usuario.IdEmpresa,
+        IdGrupo=usuario.IdGrupo,
+        TipoSla=tipo_sla,
+        Activo=True
+    ).first()
+    if sla:
+        ticket.IdSlaConfig = sla.IdSlaConfig
+        ticket.TipoSla = sla.TipoSla
+        ticket.TiempoRespuestaMinutos = sla.TiempoRespuestaMinutos
 
 
 def _obtener_ticket_editable(ticket_id):
@@ -100,7 +168,27 @@ def _mapear_tipos_ticket(tipos_ticket):
     }
 
 
-def _validar_valores_ticket(valores, tipos_por_nombre):
+def _obtener_slas_usuario(usuario):
+    """Devuelve solo los SLA activos de la empresa y grupo del usuario."""
+    if (
+        usuario is None
+        or not usuario.IdEmpresa
+        or not usuario.IdGrupo
+        or usuario.empresa is None
+        or not any(grupo.IdGrupo == usuario.IdGrupo for grupo in usuario.empresa.grupos)
+    ):
+        return []
+
+    etiquetas = dict(TIPOS_SLA)
+    configuraciones = SlaConfig.query.filter_by(
+        IdEmpresa=usuario.IdEmpresa,
+        IdGrupo=usuario.IdGrupo,
+        Activo=True
+    ).all()
+    return [(sla.TipoSla, etiquetas[sla.TipoSla]) for sla in configuraciones]
+
+
+def _validar_valores_ticket(valores, tipos_por_nombre, tipos_sla_validos=None):
     errores = []
     fechas = {}
 
@@ -160,6 +248,11 @@ def _validar_valores_ticket(valores, tipos_por_nombre):
     if valores["estado"] not in ESTADOS_VALIDOS:
         errores.append("Selecciona un estado válido.")
 
+    if tipos_sla_validos is None:
+        tipos_sla_validos = TIPOS_SLA_VALIDOS
+    if valores.get("tipo_sla") and valores["tipo_sla"] not in tipos_sla_validos:
+        errores.append("Selecciona un tipo de SLA válido.")
+
     tipo_ticket = tipos_por_nombre.get(valores["tipo_ticket"].casefold())
     if tipo_ticket is None:
         errores.append("Selecciona un tipo válido.")
@@ -197,7 +290,8 @@ def nuevo_ticket():
         valores={},
         errores=[],
         modo_edicion=False,
-        tipos_ticket=_obtener_tipos_ticket()
+        tipos_ticket=_obtener_tipos_ticket(),
+        tipos_sla=_obtener_slas_usuario(current_user._get_current_object())
     )
 
 
@@ -208,7 +302,8 @@ def carga_masiva():
         abort(403)
     return render_template(
         "tickets/carga_masiva.html",
-        tipos_ticket=_obtener_tipos_ticket()
+        tipos_ticket=_obtener_tipos_ticket(),
+        tipos_sla=_obtener_slas_usuario(current_user._get_current_object())
     )
 
 
@@ -230,6 +325,7 @@ def guardar_tickets_masivos():
     errores = []
     tickets_validos = []
     tipos_por_nombre = _mapear_tipos_ticket(_obtener_tipos_ticket())
+    tipos_sla = _obtener_slas_usuario(current_user._get_current_object())
     for numero_fila, fila in enumerate(datos["tickets"], start=1):
         if not isinstance(fila, dict):
             errores.append(f"Fila {numero_fila}: datos de fila inválidos.")
@@ -253,7 +349,8 @@ def guardar_tickets_masivos():
         )
         errores_fila, fechas, total_hh, tipo_ticket = _validar_valores_ticket(
             valores,
-            tipos_por_nombre
+            tipos_por_nombre,
+            tuple(codigo for codigo, _ in tipos_sla)
         )
         if errores_fila:
             errores.append(
@@ -261,7 +358,7 @@ def guardar_tickets_masivos():
             )
             continue
 
-        tickets_validos.append(Ticket(
+        ticket = Ticket(
             FechaApertura=fechas["fecha_apertura"],
             FechaCierre=fechas.get("fecha_cierre"),
             Titulo=valores["titulo"],
@@ -270,7 +367,11 @@ def guardar_tickets_masivos():
             Estado=valores["estado"],
             tipo_ticket=tipo_ticket,
             UsuarioCreacion=current_user.IdUsuario
-        ))
+        )
+        _asociar_sla_al_ticket(
+            ticket, current_user._get_current_object(), valores.get("tipo_sla", "")
+        )
+        tickets_validos.append(ticket)
 
     if not tickets_validos and not errores:
         errores.append("Ingresa al menos un ticket antes de guardar.")
@@ -330,7 +431,8 @@ def editar_ticket(ticket_id):
             ticket.tipo_ticket.NombreTipo
             if ticket.tipo_ticket
             else ""
-        )
+        ),
+        "tipo_sla": ticket.sla_config.TipoSla if ticket.sla_config else ""
     }
 
     return render_template(
@@ -341,7 +443,8 @@ def editar_ticket(ticket_id):
         errores=[],
         modo_edicion=True,
         ticket=ticket,
-        tipos_ticket=_obtener_tipos_ticket()
+        tipos_ticket=_obtener_tipos_ticket(),
+        tipos_sla=_obtener_slas_usuario(current_user._get_current_object())
     )
 
 
@@ -362,26 +465,37 @@ def listar_tickets():
     if not errores:
         pagina = request.args.get("page", 1, type=int) or 1
         pagina = max(pagina, 1)
-        paginacion = consulta.order_by(
-            Ticket.IdTicket.desc()
-        ).paginate(
+        consulta, orden_actual, direccion_actual = _aplicar_orden_tickets(
+            consulta,
+            request.args.get("sort", "").strip(),
+            request.args.get("direction", "").strip()
+        )
+        paginacion = consulta.paginate(
             page=pagina,
             per_page=TICKETS_POR_PAGINA,
             error_out=False
         )
         if pagina > (paginacion.pages or 1):
-            paginacion = consulta.order_by(
-                Ticket.IdTicket.desc()
-            ).paginate(
+            paginacion = consulta.paginate(
                 page=paginacion.pages or 1,
                 per_page=TICKETS_POR_PAGINA,
                 error_out=False
             )
+    else:
+        orden_actual = "id"
+        direccion_actual = "desc"
 
     filtros_enlace = {
         campo: valor
         for campo, valor in valores_filtro.items()
         if valor
+    }
+    filtros_enlace["sort"] = orden_actual
+    filtros_enlace["direction"] = direccion_actual
+    filtros_sin_orden = {
+        campo: valor
+        for campo, valor in filtros_enlace.items()
+        if campo not in ("sort", "direction")
     }
     filtros_gestion = {
         campo: valor
@@ -406,7 +520,10 @@ def listar_tickets():
         errores=errores,
         valores_filtro=valores_filtro,
         filtros_enlace=filtros_enlace,
+        filtros_sin_orden=filtros_sin_orden,
         filtros_gestion=filtros_gestion,
+        orden_actual=orden_actual,
+        direccion_actual=direccion_actual,
         exportar_csv_url=exportar_csv_url,
         exportar_excel_url=exportar_excel_url,
         empresas=empresas,
@@ -437,7 +554,8 @@ def gestion_tickets():
         valores_filtro=valores_filtro,
         empresas=empresas,
         usuarios=usuarios,
-        tipos_ticket=_obtener_tipos_ticket()
+        tipos_ticket=_obtener_tipos_ticket(),
+        etiquetas_sla=dict(TIPOS_SLA)
     ), 400 if errores else 200
 
 
@@ -672,10 +790,12 @@ def exportar_tickets(formato):
             **request.args.to_dict()
         ))
 
-    tickets = consulta.order_by(
-        Ticket.FechaApertura.desc(),
-        Ticket.IdTicket.desc()
-    ).all()
+    consulta, _, _ = _aplicar_orden_tickets(
+        consulta,
+        request.args.get("sort", "").strip(),
+        request.args.get("direction", "").strip()
+    )
+    tickets = consulta.all()
     encabezados = [
         "N.º",
         "Usuario",
@@ -762,9 +882,11 @@ def guardar_ticket(ticket_id=None):
         for campo in CAMPOS_TICKET
     }
     tipos_ticket = _obtener_tipos_ticket()
+    tipos_sla = _obtener_slas_usuario(current_user._get_current_object())
     errores, fechas, total_hh, tipo_ticket = _validar_valores_ticket(
         valores,
-        _mapear_tipos_ticket(tipos_ticket)
+        _mapear_tipos_ticket(tipos_ticket),
+        tuple(codigo for codigo, _ in tipos_sla)
     )
 
     if errores:
@@ -776,7 +898,8 @@ def guardar_ticket(ticket_id=None):
             errores=errores,
             modo_edicion=ticket_id is not None,
             ticket=ticket,
-            tipos_ticket=tipos_ticket
+            tipos_ticket=tipos_ticket,
+            tipos_sla=tipos_sla
         ), 400
 
     ticket.FechaApertura = fechas["fecha_apertura"]
@@ -789,6 +912,8 @@ def guardar_ticket(ticket_id=None):
 
     if ticket_id is None:
         ticket.UsuarioCreacion = current_user.IdUsuario
+        user = db.session.get(User, current_user.IdUsuario)
+        _asociar_sla_al_ticket(ticket, user, valores.get("tipo_sla", ""))
 
     db.session.add(ticket)
 

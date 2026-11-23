@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block title %}Mantención de SLA | Registro de Actividades{% endblock %}
+{% block container_class %}contenedor-mantenimientos{% endblock %}
+
+{% block content %}
+<div class="usuarios-page sla-page">
+    <div class="usuarios-header">
+        <div>
+            <span class="usuarios-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
+            <h2>Acuerdos de nivel de servicio</h2>
+            <p>Define los tiempos de respuesta por empresa, grupo de trabajo y nivel.</p>
+        </div>
+        <div class="usuarios-actions">
+            <a class="usuarios-btn usuarios-btn-primary" href="{{ url_for('maintenance.editar_sla') }}">
+                <span>＋</span> Crear SLA
+            </a>
+        </div>
+    </div>
+
+    {% with mensajes = get_flashed_messages(with_categories=true) %}
+        {% for categoria, mensaje in mensajes %}
+            <div class="usuarios-alert {{ categoria }}">{{ mensaje }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    <div class="usuarios-summary">
+        <div class="usuarios-summary-icon">◷</div>
+        <div>
+            <strong>Configuraciones de SLA</strong>
+            <span>Los tiempos se conservan en minutos para cada ticket nuevo.</span>
+        </div>
+        <div class="usuarios-summary-count">{{ configuraciones|length }}</div>
+    </div>
+
+    <div class="usuarios-table-card">
+        <div class="usuarios-table-heading">
+            <div><h3>Listado de SLA</h3><p>Alto, Medio y Bajo son niveles fijos del sistema.</p></div>
+            <span class="usuarios-table-label">SERVICIOS</span>
+        </div>
+        <div class="usuarios-table-wrapper">
+            <table class="usuarios-table">
+                <thead><tr><th>Empresa</th><th>Grupo de trabajo</th><th>Nivel</th><th>Respuesta</th><th>Estado</th><th class="text-center">Acción</th></tr></thead>
+                <tbody>
+                    {% for sla in configuraciones %}
+                    <tr>
+                        <td>{{ sla.empresa.NombreEmpresa }}</td>
+                        <td>{{ sla.grupo.NombreGrupo }}</td>
+                        <td>{{ etiquetas_sla[sla.TipoSla] }}</td>
+                        <td>{{ (sla.TiempoRespuestaMinutos // 60) }} h{% if sla.TiempoRespuestaMinutos % 60 %} {{ sla.TiempoRespuestaMinutos % 60 }} min{% endif %}</td>
+                        <td>{{ 'Activo' if sla.Activo else 'Inactivo' }}</td>
+                        <td class="text-center"><div class="usuarios-row-actions">
+                            <a class="usuario-edit-btn" href="{{ url_for('maintenance.editar_sla', sla_id=sla.IdSlaConfig) }}"><span>✎</span> Editar</a>
+                            <form method="post" action="{{ url_for('maintenance.eliminar_sla', sla_id=sla.IdSlaConfig) }}" onsubmit="return confirm('¿Eliminar esta configuración SLA?');">
+                                <button type="submit" class="usuario-delete-btn"><span>✕</span> Eliminar</button>
+                            </form>
+                        </div></td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="6" class="usuarios-empty"><strong>No hay SLA configurados</strong><p>Crea una configuración para comenzar a asociar SLA a nuevos tickets.</p></td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="usuarios-table-footer"><span>Registro de Actividades</span><span>{{ configuraciones|length }} configuración(es)</span></div>
+    </div>
+</div>
+{% endblock %}
