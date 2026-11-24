@@ -32,7 +32,7 @@ from models.ticket import Ticket
 from models import db
 from models.company import Empresa
 from models.tipo_ticket import TipoTicket
-from models.sla import SlaConfig, TIPOS_SLA, TIPOS_SLA_VALIDOS
+from models.sla import SlaConfig, TIPOS_SLA
 from models.user import User
 
 ticket_bp = Blueprint(
@@ -50,7 +50,6 @@ CAMPOS_TICKET = (
     "descripcion",
     "total_hh",
     "tipo_ticket",
-    "tipo_sla",
     "estado"
 )
 
@@ -72,7 +71,11 @@ def _aplicar_orden_tickets(consulta, clave, direccion):
     clave = clave if clave in ORDENES_TICKET else "id"
     direccion = direccion if direccion in ("asc", "desc") else "desc"
 
-    if clave in ("usuario", "empresa") and not current_user.EsAdministrador:
+    if clave == "empresa" and not current_user.EsAdministrador:
+        clave = "id"
+    if clave == "usuario" and not (
+        current_user.EsAdministrador or current_user.EsCliente
+    ):
         clave = "id"
 
     if clave == "tipo":
@@ -98,39 +101,54 @@ def _aplicar_orden_tickets(consulta, clave, direccion):
     return consulta.order_by(orden, orden_secundario), clave, direccion
 
 
-def _asociar_sla_al_ticket(ticket, usuario, tipo_sla):
+def _resolver_sla(usuario, tipo_ticket):
     if (
-        tipo_sla not in TIPOS_SLA_VALIDOS
-        or usuario is None
+        usuario is None
         or not usuario.IdEmpresa
         or not usuario.IdGrupo
         or usuario.empresa is None
         or not any(grupo.IdGrupo == usuario.IdGrupo for grupo in usuario.empresa.grupos)
     ):
-        return
-    sla = SlaConfig.query.filter_by(
+        return None
+    configuraciones = SlaConfig.query.filter_by(
         IdEmpresa=usuario.IdEmpresa,
         IdGrupo=usuario.IdGrupo,
-        TipoSla=tipo_sla,
+        IdTipoTicket=tipo_ticket.IdTipoTicket,
         Activo=True
-    ).first()
+    ).all()
+    prioridad = {"ALTO": 0, "MEDIO": 1, "BAJO": 2}
+    return min(configuraciones, key=lambda item: prioridad[item.TipoSla]) if configuraciones else None
+
+
+def _asociar_sla_al_ticket(ticket, usuario, tipo_ticket):
+    sla = _resolver_sla(usuario, tipo_ticket)
     if sla:
         ticket.IdSlaConfig = sla.IdSlaConfig
         ticket.TipoSla = sla.TipoSla
         ticket.TiempoRespuestaMinutos = sla.TiempoRespuestaMinutos
 
 
-def _obtener_ticket_editable(ticket_id):
-    if current_user.EsAdministrador:
-        abort(403)
+def _mensaje_sla_ticket(ticket):
+    tipo_sla = ticket.TipoSla
+    minutos = ticket.TiempoRespuestaMinutos
+    if tipo_sla and minutos is not None:
+        etiqueta = dict(TIPOS_SLA).get(tipo_sla, tipo_sla)
+        duracion = f"{minutos // 60} h"
+        if minutos % 60:
+            duracion += f" {minutos % 60} min"
+        return f"{etiqueta} · {duracion}"
+    return "Sin SLA"
 
+
+def _obtener_ticket_editable(ticket_id, desde_tablero=False):
     ticket = db.session.get(Ticket, ticket_id)
     if ticket is None:
         abort(404)
-    if (
-        ticket.UsuarioCreacion != current_user.IdUsuario
-        or ticket.Estado not in ESTADOS_EDITABLES
-    ):
+    if desde_tablero and current_user.EsAdministrador:
+        return ticket
+    if current_user.EsAdministrador or ticket.UsuarioCreacion != current_user.IdUsuario:
+        abort(403)
+    if ticket.Estado not in ESTADOS_EDITABLES and not desde_tablero:
         abort(403)
 
     return ticket
@@ -168,27 +186,7 @@ def _mapear_tipos_ticket(tipos_ticket):
     }
 
 
-def _obtener_slas_usuario(usuario):
-    """Devuelve solo los SLA activos de la empresa y grupo del usuario."""
-    if (
-        usuario is None
-        or not usuario.IdEmpresa
-        or not usuario.IdGrupo
-        or usuario.empresa is None
-        or not any(grupo.IdGrupo == usuario.IdGrupo for grupo in usuario.empresa.grupos)
-    ):
-        return []
-
-    etiquetas = dict(TIPOS_SLA)
-    configuraciones = SlaConfig.query.filter_by(
-        IdEmpresa=usuario.IdEmpresa,
-        IdGrupo=usuario.IdGrupo,
-        Activo=True
-    ).all()
-    return [(sla.TipoSla, etiquetas[sla.TipoSla]) for sla in configuraciones]
-
-
-def _validar_valores_ticket(valores, tipos_por_nombre, tipos_sla_validos=None):
+def _validar_valores_ticket(valores, tipos_por_nombre):
     errores = []
     fechas = {}
 
@@ -248,11 +246,6 @@ def _validar_valores_ticket(valores, tipos_por_nombre, tipos_sla_validos=None):
     if valores["estado"] not in ESTADOS_VALIDOS:
         errores.append("Selecciona un estado válido.")
 
-    if tipos_sla_validos is None:
-        tipos_sla_validos = TIPOS_SLA_VALIDOS
-    if valores.get("tipo_sla") and valores["tipo_sla"] not in tipos_sla_validos:
-        errores.append("Selecciona un tipo de SLA válido.")
-
     tipo_ticket = tipos_por_nombre.get(valores["tipo_ticket"].casefold())
     if tipo_ticket is None:
         errores.append("Selecciona un tipo válido.")
@@ -280,6 +273,8 @@ def _validar_valores_ticket(valores, tipos_por_nombre, tipos_sla_validos=None):
 )
 @login_required
 def nuevo_ticket():
+    if current_user.EsCliente:
+        abort(403)
 
     hoy = datetime.now()
 
@@ -291,26 +286,44 @@ def nuevo_ticket():
         errores=[],
         modo_edicion=False,
         tipos_ticket=_obtener_tipos_ticket(),
-        tipos_sla=_obtener_slas_usuario(current_user._get_current_object())
     )
 
 
 @ticket_bp.route("/tickets/carga-masiva")
 @login_required
 def carga_masiva():
-    if current_user.EsAdministrador:
+    if current_user.EsAdministrador or current_user.EsCliente:
         abort(403)
     return render_template(
         "tickets/carga_masiva.html",
         tipos_ticket=_obtener_tipos_ticket(),
-        tipos_sla=_obtener_slas_usuario(current_user._get_current_object())
     )
+
+
+@ticket_bp.route("/ticket/sla-resuelto")
+@login_required
+def sla_resuelto():
+    tipo_nombre = request.args.get("tipo_ticket", "").strip()
+    tipo = TipoTicket.query.filter(
+        func.lower(TipoTicket.NombreTipo) == tipo_nombre.casefold()
+    ).first() if tipo_nombre else None
+    if tipo is None:
+        return jsonify({"configurado": False, "mensaje": "Selecciona un tipo de ticket."})
+    sla = _resolver_sla(current_user._get_current_object(), tipo)
+    if sla is None:
+        return jsonify({"configurado": False, "mensaje": "Sin SLA configurado."})
+    return jsonify({
+        "configurado": True,
+        "tipo": dict(TIPOS_SLA).get(sla.TipoSla, sla.TipoSla),
+        "minutos": sla.TiempoRespuestaMinutos,
+        "mensaje": f"{dict(TIPOS_SLA).get(sla.TipoSla, sla.TipoSla)} · {sla.TiempoRespuestaMinutos // 60} h" + (f" {sla.TiempoRespuestaMinutos % 60} min" if sla.TiempoRespuestaMinutos % 60 else "")
+    })
 
 
 @ticket_bp.route("/tickets/guardar-masivo", methods=["POST"])
 @login_required
 def guardar_tickets_masivos():
-    if current_user.EsAdministrador:
+    if current_user.EsAdministrador or current_user.EsCliente:
         abort(403)
 
     datos = request.get_json(silent=True)
@@ -323,9 +336,9 @@ def guardar_tickets_masivos():
         }), 400
 
     errores = []
+    avisos = []
     tickets_validos = []
     tipos_por_nombre = _mapear_tipos_ticket(_obtener_tipos_ticket())
-    tipos_sla = _obtener_slas_usuario(current_user._get_current_object())
     for numero_fila, fila in enumerate(datos["tickets"], start=1):
         if not isinstance(fila, dict):
             errores.append(f"Fila {numero_fila}: datos de fila inválidos.")
@@ -349,8 +362,7 @@ def guardar_tickets_masivos():
         )
         errores_fila, fechas, total_hh, tipo_ticket = _validar_valores_ticket(
             valores,
-            tipos_por_nombre,
-            tuple(codigo for codigo, _ in tipos_sla)
+            tipos_por_nombre
         )
         if errores_fila:
             errores.append(
@@ -368,9 +380,12 @@ def guardar_tickets_masivos():
             tipo_ticket=tipo_ticket,
             UsuarioCreacion=current_user.IdUsuario
         )
-        _asociar_sla_al_ticket(
-            ticket, current_user._get_current_object(), valores.get("tipo_sla", "")
-        )
+        if _resolver_sla(current_user._get_current_object(), tipo_ticket) is None:
+            avisos.append(
+                f"Fila {numero_fila}: no hay SLA activo configurado para "
+                f"{tipo_ticket.NombreTipo}; el ticket se guardará Sin SLA."
+            )
+        _asociar_sla_al_ticket(ticket, current_user._get_current_object(), tipo_ticket)
         tickets_validos.append(ticket)
 
     if not tickets_validos and not errores:
@@ -384,7 +399,8 @@ def guardar_tickets_masivos():
                 f"Se encontraron {len(errores)} problema(s)."
             ),
             "tickets_guardados": 0,
-            "errores": errores
+            "errores": errores,
+            "avisos": avisos
         }), 400
 
     try:
@@ -397,16 +413,23 @@ def guardar_tickets_masivos():
             "success": False,
             "mensaje": "Ocurrió un error al guardar. No se guardó ningún ticket.",
             "tickets_guardados": 0,
-            "errores": []
+            "errores": [],
+            "avisos": []
         }), 500
 
     cantidad = len(tickets_validos)
     sustantivo = "ticket" if cantidad == 1 else "tickets"
+    mensaje_exito = f"Se guardaron {cantidad} {sustantivo} correctamente."
+    mensaje_flash = mensaje_exito
+    if avisos:
+        mensaje_flash += " " + " ".join(avisos)
+    flash(mensaje_flash, "carga-masiva")
     return jsonify({
         "success": True,
-        "mensaje": f"Se guardaron {cantidad} {sustantivo} correctamente.",
+        "mensaje": mensaje_exito,
         "tickets_guardados": cantidad,
-        "errores": []
+        "errores": [],
+        "avisos": avisos
     })
 
 
@@ -415,7 +438,10 @@ def guardar_tickets_masivos():
 )
 @login_required
 def editar_ticket(ticket_id):
-    ticket = _obtener_ticket_editable(ticket_id)
+    if current_user.EsCliente:
+        abort(403)
+    desde_tablero = request.args.get("origen") == "tablero"
+    ticket = _obtener_ticket_editable(ticket_id, desde_tablero=desde_tablero)
     valores = {
         "fecha_apertura": ticket.FechaApertura.strftime("%Y-%m-%d"),
         "fecha_cierre": (
@@ -444,7 +470,9 @@ def editar_ticket(ticket_id):
         modo_edicion=True,
         ticket=ticket,
         tipos_ticket=_obtener_tipos_ticket(),
-        tipos_sla=_obtener_slas_usuario(current_user._get_current_object())
+        origen_edicion="tablero" if desde_tablero else "lista",
+        sla_mensaje=_mensaje_sla_ticket(ticket),
+        tipo_ticket_original=valores["tipo_ticket"],
     )
 
 
@@ -562,6 +590,8 @@ def gestion_tickets():
 @ticket_bp.route("/ticket/<int:ticket_id>/estado", methods=["POST"])
 @login_required
 def actualizar_estado_ticket(ticket_id):
+    if current_user.EsCliente:
+        abort(403)
     datos = request.get_json(silent=True)
     estado = datos.get("estado") if isinstance(datos, dict) else None
     if estado not in ESTADOS_VALIDOS:
@@ -677,6 +707,12 @@ def _consulta_tickets_filtrada(incluir_estado=True):
         valores_filtro["usuario_id"] = request.args.get("usuario_id", "").strip()
         empresas = Empresa.query.order_by(Empresa.NombreEmpresa).all()
         usuarios = User.query.order_by(User.Usuario).all()
+    elif current_user.EsCliente:
+        valores_filtro["usuario_id"] = request.args.get("usuario_id", "").strip()
+        if current_user.IdEmpresa:
+            usuarios = User.query.filter_by(
+                IdEmpresa=current_user.IdEmpresa
+            ).order_by(User.Usuario).all()
 
     empresa_id = None
     usuario_id = None
@@ -695,11 +731,19 @@ def _consulta_tickets_filtrada(incluir_estado=True):
             else:
                 errores.append("Selecciona un usuario válido.")
             continue
-        if db.session.get(modelo, identificador) is None:
+        registro = db.session.get(modelo, identificador)
+        if registro is None:
             if etiqueta == "empresa":
                 errores.append("La empresa seleccionada no existe.")
             else:
                 errores.append("El usuario seleccionado no existe.")
+            continue
+        if (
+            etiqueta == "usuario"
+            and current_user.EsCliente
+            and registro.IdEmpresa != current_user.IdEmpresa
+        ):
+            errores.append("El usuario seleccionado no pertenece a tu empresa.")
             continue
         if campo == "empresa_id":
             empresa_id = identificador
@@ -707,9 +751,19 @@ def _consulta_tickets_filtrada(incluir_estado=True):
             usuario_id = identificador
 
     consulta = Ticket.query
-    if not current_user.EsAdministrador:
+    if not current_user.EsAdministrador and not current_user.EsCliente:
         consulta = consulta.filter(
             Ticket.UsuarioCreacion == current_user.IdUsuario
+        )
+    elif current_user.EsAdministrador:
+        consulta = consulta.outerjoin(
+            Ticket.usuario_creacion
+        ).outerjoin(
+            User.empresa
+        ).options(
+            contains_eager(
+                Ticket.usuario_creacion
+            ).contains_eager(User.empresa)
         )
     else:
         consulta = consulta.outerjoin(
@@ -721,6 +775,10 @@ def _consulta_tickets_filtrada(incluir_estado=True):
                 Ticket.usuario_creacion
             ).contains_eager(User.empresa)
         )
+        if current_user.IdEmpresa:
+            consulta = consulta.filter(User.IdEmpresa == current_user.IdEmpresa)
+        else:
+            consulta = consulta.filter(Ticket.IdTicket == -1)
 
     if fecha_desde:
         consulta = consulta.filter(
@@ -742,7 +800,9 @@ def _consulta_tickets_filtrada(incluir_estado=True):
         consulta = consulta.filter(Ticket.IdTipoTicket == tipo_ticket_id)
     if empresa_id is not None and current_user.EsAdministrador:
         consulta = consulta.filter(User.IdEmpresa == empresa_id)
-    if usuario_id is not None and current_user.EsAdministrador:
+    if usuario_id is not None and (
+        current_user.EsAdministrador or current_user.EsCliente
+    ):
         consulta = consulta.filter(Ticket.UsuarioCreacion == usuario_id)
 
     return consulta, errores, valores_filtro, empresas, usuarios
@@ -778,7 +838,7 @@ def _fila_exportacion(ticket):
 @ticket_bp.route("/tickets/exportar/<formato>")
 @login_required
 def exportar_tickets(formato):
-    if not current_user.EsAdministrador:
+    if not current_user.EsAdministrador and not current_user.EsCliente:
         abort(403)
     if formato not in {"csv", "xlsx"}:
         abort(404)
@@ -870,23 +930,32 @@ def exportar_tickets(formato):
 )
 @login_required
 def guardar_ticket(ticket_id=None):
+    if current_user.EsCliente:
+        abort(403)
+    origen_edicion = (
+        "tablero"
+        if request.form.get("origen_edicion") == "tablero"
+        else "lista"
+    )
 
     ticket = (
-        _obtener_ticket_editable(ticket_id)
+        _obtener_ticket_editable(
+            ticket_id,
+            desde_tablero=origen_edicion == "tablero"
+        )
         if ticket_id is not None
         else Ticket()
     )
+    tipo_ticket_original_id = ticket.IdTipoTicket if ticket_id is not None else None
 
     valores = {
         campo: request.form.get(campo, "").strip()
         for campo in CAMPOS_TICKET
     }
     tipos_ticket = _obtener_tipos_ticket()
-    tipos_sla = _obtener_slas_usuario(current_user._get_current_object())
     errores, fechas, total_hh, tipo_ticket = _validar_valores_ticket(
         valores,
-        _mapear_tipos_ticket(tipos_ticket),
-        tuple(codigo for codigo, _ in tipos_sla)
+        _mapear_tipos_ticket(tipos_ticket)
     )
 
     if errores:
@@ -899,7 +968,11 @@ def guardar_ticket(ticket_id=None):
             modo_edicion=ticket_id is not None,
             ticket=ticket,
             tipos_ticket=tipos_ticket,
-            tipos_sla=tipos_sla
+            origen_edicion=origen_edicion,
+            sla_mensaje=_mensaje_sla_ticket(ticket),
+            tipo_ticket_original=(
+                ticket.tipo_ticket.NombreTipo if ticket.tipo_ticket else ""
+            )
         ), 400
 
     ticket.FechaApertura = fechas["fecha_apertura"]
@@ -913,7 +986,13 @@ def guardar_ticket(ticket_id=None):
     if ticket_id is None:
         ticket.UsuarioCreacion = current_user.IdUsuario
         user = db.session.get(User, current_user.IdUsuario)
-        _asociar_sla_al_ticket(ticket, user, valores.get("tipo_sla", ""))
+        _asociar_sla_al_ticket(ticket, user, tipo_ticket)
+    elif tipo_ticket_original_id != tipo_ticket.IdTipoTicket:
+        ticket.IdSlaConfig = None
+        ticket.TipoSla = None
+        ticket.TiempoRespuestaMinutos = None
+        user = db.session.get(User, ticket.UsuarioCreacion)
+        _asociar_sla_al_ticket(ticket, user, tipo_ticket)
 
     db.session.add(ticket)
 
@@ -921,11 +1000,11 @@ def guardar_ticket(ticket_id=None):
 
     if ticket_id is None:
         flash("Ticket registrado correctamente")
-        return redirect(url_for(
-            "tickets.listar_tickets"
-            if current_user.EsUsuario
-            else "home.menu"
-        ))
+        return redirect(url_for("tickets.listar_tickets"))
 
     flash("Ticket actualizado correctamente")
-    return redirect(url_for("tickets.listar_tickets"))
+    return redirect(url_for(
+        "tickets.gestion_tickets"
+        if origen_edicion == "tablero"
+        else "tickets.listar_tickets"
+    ))

@@ -44,7 +44,7 @@
 
             </a>
 
-            {% if not current_user.EsAdministrador %}
+            {% if not current_user.EsAdministrador and not current_user.EsCliente %}
 
             <a href="{{ url_for('tickets.nuevo_ticket') }}" class="internal-option">
 
@@ -75,7 +75,7 @@
 
             </a>
 
-            {% if current_user.EsAdministrador %}
+            {% if current_user.EsAdministrador or current_user.EsCliente %}
 
             <a href="{{ url_for('estadisticas.pagina_estadisticas') }}"
                class="internal-option">
@@ -91,6 +91,7 @@
 
             </a>
 
+            {% if current_user.EsAdministrador %}
             <a href="{{ url_for('maintenance.index') }}"
                class="internal-option">
 
@@ -104,6 +105,7 @@
                 <span class="option-arrow">→</span>
 
             </a>
+            {% endif %}
 
             {% endif %}
 
@@ -165,6 +167,8 @@
 <!-- SCRIPTS ESPECÍFICOS DE CADA PÁGINA -->
 
 {% block extra_scripts %}{% endblock %}
+
+<script src="{{ url_for('static', filename='js/notificaciones.js') }}"></script>
 
 </body>
 </html>

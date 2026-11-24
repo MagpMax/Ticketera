@@ -64,6 +64,7 @@
     </header>
 
     <section class="filter-controls" aria-label="Filtros de consulta">
+        {% if not current_user.EsCliente %}
         <div class="filter-field">
             <label for="filtroEmpresa">Empresa <span aria-hidden="true">*</span></label>
             <select id="filtroEmpresa" required aria-label="Seleccionar empresa">
@@ -73,6 +74,7 @@
                 {% endfor %}
             </select>
         </div>
+        {% endif %}
         <div class="filter-field">
             <label for="filtroUsuario">Usuario</label>
             <select id="filtroUsuario" aria-label="Seleccionar usuario" disabled>
@@ -127,7 +129,7 @@
         <div class="table-wrap">
             <table>
                 <thead><tr><th>Período</th><th>Incidentes</th><th>REQ</th><th>Warnings</th><th>Total</th></tr></thead>
-                <tbody id="tablaMeses"><tr><td colspan="5" class="empty">Selecciona una empresa y un año para consultar.</td></tr></tbody>
+            <tbody id="tablaMeses"><tr><td colspan="5" class="empty">{{ 'Selecciona un año para consultar.' if current_user.EsCliente else 'Selecciona una empresa y un año para consultar.' }}</td></tr></tbody>
                 <tfoot id="pieTabla"></tfoot>
             </table>
         </div>
@@ -136,6 +138,7 @@
 
 <script>
 const SERIES={inc:{label:"Incidentes",color:"#dc5b5b"},req:{label:"REQ",color:"#2563eb"},warning:{label:"Warnings",color:"#d98a19"}};
+const esCliente={{ current_user.EsCliente|tojson }};
 let datosMeses=[];
 const numero=v=>Number(v||0);
 const formato=v=>numero(v).toLocaleString("es-CL");
@@ -148,7 +151,7 @@ const estadoConsulta=document.getElementById("estadoConsulta");
 const errorConsulta=document.getElementById("errorConsulta");
 let geometriaGrafico=null;
 
-function actualizarBoton(){boton.disabled=!(empresa.value&&anio.value);}
+function actualizarBoton(){boton.disabled=!(anio.value&&(esCliente||empresa.value));}
 
 function mostrarError(mensaje){
   errorConsulta.textContent=mensaje;
@@ -159,13 +162,15 @@ function mostrarError(mensaje){
 async function cargarUsuarios(){
   usuario.disabled=true;
   usuario.replaceChildren(new Option("Cargando usuarios...",""));
-  if(!empresa.value){
+  if(!esCliente&&!empresa.value){
     usuario.replaceChildren(new Option("Selecciona una empresa primero",""));
     actualizarBoton();
     return;
   }
   try{
-    const respuesta=await fetch(`/estadisticas/api/usuarios?empresa_id=${encodeURIComponent(empresa.value)}`,{cache:"no-store"});
+    const parametros=new URLSearchParams();
+    if(!esCliente)parametros.set("empresa_id",empresa.value);
+    const respuesta=await fetch(`/estadisticas/api/usuarios?${parametros}`,{cache:"no-store"});
     const datos=await respuesta.json();
     if(!respuesta.ok)throw new Error(datos.error||"No se pudieron cargar los usuarios.");
     usuario.replaceChildren(new Option("Todos",""));
@@ -179,13 +184,14 @@ async function cargarUsuarios(){
 }
 
 async function cargarDatos(){
-  if(!empresa.value||!anio.value)return;
+  if((!esCliente&&!empresa.value)||!anio.value)return;
   boton.disabled=true;
   errorConsulta.textContent="";
   errorConsulta.hidden=true;
   estadoConsulta.textContent="";
   try{
-    const parametros=new URLSearchParams({empresa_id:empresa.value,anio:anio.value,usuario_id:usuario.value});
+    const parametros=new URLSearchParams({anio:anio.value,usuario_id:usuario.value});
+    if(!esCliente)parametros.set("empresa_id",empresa.value);
     const respuesta=await fetch(`/estadisticas/api?${parametros}`,{cache:"no-store"});
     const datos=await respuesta.json();
     if(!respuesta.ok)throw new Error(datos.error||"No se pudieron consultar las estadísticas.");
@@ -283,7 +289,7 @@ function mostrarTooltip(event){
   tooltip.style.top=`${Math.max(8,Math.min(my-12,wrap.clientHeight-tooltip.offsetHeight-8))}px`;
 }
 
-empresa.addEventListener("change",()=>{errorConsulta.textContent="";errorConsulta.hidden=true;estadoConsulta.textContent="";datosMeses=[];actualizarPantalla();cargarUsuarios();});
+if(empresa)empresa.addEventListener("change",()=>{errorConsulta.textContent="";errorConsulta.hidden=true;estadoConsulta.textContent="";datosMeses=[];actualizarPantalla();cargarUsuarios();});
 anio.addEventListener("change",actualizarBoton);
 boton.addEventListener("click",cargarDatos);
 document.querySelectorAll("[data-series]").forEach(elemento=>elemento.addEventListener("change",dibujarGrafico));
@@ -291,5 +297,7 @@ document.getElementById("chartMensual").addEventListener("mousemove",mostrarTool
 document.getElementById("chartMensual").addEventListener("mouseleave",ocultarTooltip);
 document.getElementById("chartMensual").addEventListener("touchstart",ocultarTooltip,{passive:true});
 window.addEventListener("resize",()=>{if(datosMeses.length)dibujarGrafico();});
+actualizarBoton();
+if(esCliente)cargarUsuarios();
 </script>
 {% endblock %}

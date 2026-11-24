@@ -8,13 +8,13 @@
         <div>
             <span class="usuarios-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
             <h2>{{ 'Editar SLA' if configuracion.IdSlaConfig else 'Crear SLA' }}</h2>
-            <p>Configura un tiempo de respuesta en horas para una empresa y su grupo de trabajo.</p>
+            <p>Configura el tiempo de respuesta por empresa, grupo, tipo de ticket y nivel.</p>
         </div>
     </div>
 
     {% with mensajes = get_flashed_messages(with_categories=true) %}
         {% for categoria, mensaje in mensajes %}
-            <div class="usuarios-alert {{ categoria }}">{{ mensaje }}</div>
+            <div class="usuarios-alert flash-notification {{ categoria }}">{{ mensaje }}</div>
         {% endfor %}
     {% endwith %}
 
@@ -45,7 +45,14 @@
                     <small>Solo se muestran grupos asociados a la empresa seleccionada.</small>
                 </div>
                 <div class="usuario-form-field">
-                    <label for="tipo_sla">Tipo de SLA <span class="required">*</span></label>
+                    <label for="tipo_ticket_id">Tipo de ticket <span class="required">*</span></label>
+                    <select id="tipo_ticket_id" name="tipo_ticket_id" required>
+                        <option value="">Selecciona un tipo</option>
+                        {% for tipo in tipos_ticket %}<option value="{{ tipo.IdTipoTicket }}" {% if tipo_ticket_id == tipo.IdTipoTicket|string %}selected{% endif %}>{{ tipo.NombreTipo }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="usuario-form-field">
+                    <label for="tipo_sla">Nivel del SLA <span class="required">*</span></label>
                     <select id="tipo_sla" name="tipo_sla" required>
                         <option value="">Selecciona un nivel</option>
                         {% for codigo, etiqueta in tipos_sla %}<option value="{{ codigo }}" {% if tipo_sla == codigo %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}

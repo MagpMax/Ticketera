@@ -22,7 +22,7 @@
             </p>
         </div>
 
-        {% if not current_user.EsAdministrador and not modo_edicion %}
+        {% if not current_user.EsAdministrador and not current_user.EsCliente and not modo_edicion %}
         <a href="{{ url_for('tickets.carga_masiva') }}"
            class="ticket-secondary-action">
             <span>▤</span>
@@ -62,6 +62,9 @@
             action="{{ url_for('tickets.guardar_ticket', ticket_id=ticket.IdTicket) if modo_edicion else url_for('tickets.guardar_ticket') }}"
             method="POST"
             class="ticket-form">
+            {% if modo_edicion %}
+            <input type="hidden" name="origen_edicion" value="{{ origen_edicion|default('lista') }}">
+            {% endif %}
 
             <!-- FILA 1: FECHAS -->
             <div class="ticket-form-grid">
@@ -140,18 +143,11 @@
                     </select>
                 </div>
 
-                {% if not modo_edicion %}
                 <div class="ticket-field">
-                    <label for="tipo_sla">Tipo de SLA <span class="optional">(opcional)</span></label>
-                    <select id="tipo_sla" name="tipo_sla">
-                        <option value="">Sin SLA</option>
-                        {% for codigo, etiqueta in tipos_sla %}
-                        <option value="{{ codigo }}" {% if valores.get('tipo_sla') == codigo %}selected{% endif %}>{{ etiqueta }}</option>
-                        {% endfor %}
-                    </select>
-                    <small>Se aplicará el tiempo configurado para tu empresa y grupo, si existe.</small>
+                    <label>SLA aplicable</label>
+                    <output id="sla_resuelto" aria-live="polite">{{ sla_mensaje|default('Selecciona un tipo de ticket para resolver el SLA.') }}</output>
+                    <small>Se determina automáticamente según empresa, grupo y tipo de ticket.</small>
                 </div>
-                {% endif %}
 
                 <!-- FILA 3: TÍTULO -->
                 <div class="ticket-field full-width">
@@ -211,7 +207,7 @@
                 </span>
                 <div class="ticket-form-actions">
                     <a class="ticket-cancel-button"
-                       href="{{ url_for('tickets.listar_tickets') if modo_edicion else url_for('home.menu') }}">
+                       href="{{ url_for('tickets.listar_tickets') }}">
                         Cancelar
                     </a>
                     <button type="submit" class="ticket-save-button">
@@ -231,6 +227,30 @@
 <script>
 
 document.addEventListener("DOMContentLoaded", function () {
+    const tipoTicket = document.getElementById("tipo_ticket");
+    const slaResuelto = document.getElementById("sla_resuelto");
+    const modoEdicion = {{ modo_edicion|tojson }};
+    const tipoTicketOriginal = {{ tipo_ticket_original|default('')|tojson }};
+    if (tipoTicket && slaResuelto) {
+        const actualizarSla = async () => {
+            if (!tipoTicket.value) {
+                slaResuelto.textContent = "Selecciona un tipo de ticket para resolver el SLA.";
+                return;
+            }
+            slaResuelto.textContent = "Buscando SLA…";
+            try {
+                const response = await fetch(`{{ url_for('tickets.sla_resuelto') }}?tipo_ticket=${encodeURIComponent(tipoTicket.value)}`);
+                const data = await response.json();
+                slaResuelto.textContent = data.mensaje;
+            } catch (_) {
+                slaResuelto.textContent = "No se pudo consultar el SLA.";
+            }
+        };
+        tipoTicket.addEventListener("change", actualizarSla);
+        if (tipoTicket.value && (!modoEdicion || tipoTicket.value !== tipoTicketOriginal)) {
+            actualizarSla();
+        }
+    }
     const fechaApertura = document.querySelector(
         '[name="fecha_apertura"]'
     );

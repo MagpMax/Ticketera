@@ -391,8 +391,8 @@ def editar_tipo_ticket(tipo_id=None):
 @login_required
 @admin_required
 def slas():
-    configuraciones = SlaConfig.query.join(Empresa).join(GrupoTrabajo).order_by(
-        Empresa.NombreEmpresa, GrupoTrabajo.NombreGrupo, SlaConfig.TipoSla
+    configuraciones = SlaConfig.query.join(Empresa).join(GrupoTrabajo).join(TipoTicket).order_by(
+        Empresa.NombreEmpresa, GrupoTrabajo.NombreGrupo, TipoTicket.NombreTipo, SlaConfig.TipoSla
     ).all()
     return render_template(
         "mantenimientos/slas.html",
@@ -416,6 +416,7 @@ def editar_sla(sla_id=None):
     empresas = Empresa.query.order_by(Empresa.NombreEmpresa).all()
     empresa_id = str(configuracion.IdEmpresa or "")
     grupo_id = str(configuracion.IdGrupo or "")
+    tipo_ticket_id = str(configuracion.IdTipoTicket or "")
     tipo_sla = configuracion.TipoSla or ""
     activo = configuracion.Activo is not False
     horas = (
@@ -427,16 +428,20 @@ def editar_sla(sla_id=None):
     if request.method == "POST":
         empresa_id = request.form.get("empresa_id", "").strip()
         grupo_id = request.form.get("grupo_id", "").strip()
+        tipo_ticket_id = request.form.get("tipo_ticket_id", "").strip()
         tipo_sla = request.form.get("tipo_sla", "").strip().upper()
         horas = request.form.get("horas", "").strip().replace(",", ".")
         activo = request.form.get("activo") == "on"
 
         empresa = db.session.get(Empresa, int(empresa_id)) if empresa_id.isdigit() else None
         grupo = db.session.get(GrupoTrabajo, int(grupo_id)) if grupo_id.isdigit() else None
+        tipo_ticket = db.session.get(TipoTicket, int(tipo_ticket_id)) if tipo_ticket_id.isdigit() else None
         if empresa is None:
             errores.append("Selecciona una empresa válida.")
         if grupo is None or empresa is None or grupo not in empresa.grupos:
             errores.append("Selecciona un grupo asociado a la empresa.")
+        if tipo_ticket is None:
+            errores.append("Selecciona un tipo de ticket válido.")
         if tipo_sla not in TIPOS_SLA_VALIDOS:
             errores.append("Selecciona un tipo de SLA válido.")
 
@@ -457,12 +462,13 @@ def editar_sla(sla_id=None):
             empresa is not None
             and grupo is not None
             and grupo in empresa.grupos
+            and tipo_ticket is not None
             and tipo_sla in TIPOS_SLA_VALIDOS
         ):
             duplicado = SlaConfig.query.filter_by(
                 IdEmpresa=empresa.IdEmpresa,
                 IdGrupo=grupo.IdGrupo,
-                TipoSla=tipo_sla
+                IdTipoTicket=tipo_ticket.IdTipoTicket
             )
             if configuracion.IdSlaConfig:
                 duplicado = duplicado.filter(
@@ -471,7 +477,7 @@ def editar_sla(sla_id=None):
             existente = duplicado.first()
             if existente:
                 flash(
-                    "Ya existe una configuración para esa empresa, grupo y tipo de SLA. Puedes editarla aquí.",
+                    "Ya existe una configuración SLA para esa empresa, grupo y tipo de ticket.",
                     "error"
                 )
                 return redirect(url_for(
@@ -483,13 +489,15 @@ def editar_sla(sla_id=None):
             return render_template(
                 "mantenimientos/sla_form.html",
                 configuracion=configuracion, empresas=empresas, grupos=grupos,
-                empresa_id=empresa_id, grupo_id=grupo_id, tipo_sla=tipo_sla,
+                tipos_ticket=TipoTicket.query.order_by(TipoTicket.NombreTipo).all(),
+                empresa_id=empresa_id, grupo_id=grupo_id, tipo_ticket_id=tipo_ticket_id, tipo_sla=tipo_sla,
                 horas=horas, activo=activo, tipos_sla=TIPOS_SLA,
                 errores=errores
             ), 400
 
         configuracion.IdEmpresa = empresa.IdEmpresa
         configuracion.IdGrupo = grupo.IdGrupo
+        configuracion.IdTipoTicket = tipo_ticket.IdTipoTicket
         configuracion.TipoSla = tipo_sla
         configuracion.TiempoRespuestaMinutos = minutos
         configuracion.Activo = activo
@@ -499,7 +507,7 @@ def editar_sla(sla_id=None):
         except IntegrityError:
             db.session.rollback()
             flash(
-                "Ya existe esa combinación de empresa, grupo y tipo de SLA. Edita el registro existente.",
+                "Ya existe esa combinación de empresa, grupo y tipo de ticket para SLA.",
                 "error"
             )
             return redirect(url_for("maintenance.slas"))
@@ -510,8 +518,9 @@ def editar_sla(sla_id=None):
     return render_template(
         "mantenimientos/sla_form.html",
         configuracion=configuracion, empresas=empresas,
+        tipos_ticket=TipoTicket.query.order_by(TipoTicket.NombreTipo).all(),
         grupos=empresa.grupos if empresa else [],
-        empresa_id=empresa_id, grupo_id=grupo_id, tipo_sla=tipo_sla,
+        empresa_id=empresa_id, grupo_id=grupo_id, tipo_ticket_id=tipo_ticket_id, tipo_sla=tipo_sla,
         horas=horas, activo=activo, tipos_sla=TIPOS_SLA, errores=errores
     )
 

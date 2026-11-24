@@ -8,7 +8,7 @@
         <div>
             <span class="usuarios-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
             <h2>Acuerdos de nivel de servicio</h2>
-            <p>Define los tiempos de respuesta por empresa, grupo de trabajo y nivel.</p>
+            <p>Define los tiempos por empresa, grupo, tipo de ticket y nivel.</p>
         </div>
         <div class="usuarios-actions">
             <a class="usuarios-btn usuarios-btn-primary" href="{{ url_for('maintenance.editar_sla') }}">
@@ -19,7 +19,7 @@
 
     {% with mensajes = get_flashed_messages(with_categories=true) %}
         {% for categoria, mensaje in mensajes %}
-            <div class="usuarios-alert {{ categoria }}">{{ mensaje }}</div>
+            <div class="usuarios-alert flash-notification {{ categoria }}">{{ mensaje }}</div>
         {% endfor %}
     {% endwith %}
 
@@ -39,12 +39,13 @@
         </div>
         <div class="usuarios-table-wrapper">
             <table class="usuarios-table">
-                <thead><tr><th>Empresa</th><th>Grupo de trabajo</th><th>Nivel</th><th>Respuesta</th><th>Estado</th><th class="text-center">Acción</th></tr></thead>
+                <thead><tr><th>Empresa</th><th>Grupo de trabajo</th><th>Tipo de ticket</th><th>Nivel</th><th>Respuesta</th><th>Estado</th><th class="text-center">Acción</th></tr></thead>
                 <tbody>
                     {% for sla in configuraciones %}
                     <tr>
                         <td>{{ sla.empresa.NombreEmpresa }}</td>
                         <td>{{ sla.grupo.NombreGrupo }}</td>
+                        <td>{{ sla.tipo_ticket.NombreTipo }}</td>
                         <td>{{ etiquetas_sla[sla.TipoSla] }}</td>
                         <td>{{ (sla.TiempoRespuestaMinutos // 60) }} h{% if sla.TiempoRespuestaMinutos % 60 %} {{ sla.TiempoRespuestaMinutos % 60 }} min{% endif %}</td>
                         <td>{{ 'Activo' if sla.Activo else 'Inactivo' }}</td>
@@ -56,7 +57,7 @@
                         </div></td>
                     </tr>
                     {% else %}
-                    <tr><td colspan="6" class="usuarios-empty"><strong>No hay SLA configurados</strong><p>Crea una configuración para comenzar a asociar SLA a nuevos tickets.</p></td></tr>
+                    <tr><td colspan="7" class="usuarios-empty"><strong>No hay SLA configurados</strong><p>Crea una configuración para comenzar a asociar SLA a nuevos tickets.</p></td></tr>
                     {% endfor %}
                 </tbody>
             </table>

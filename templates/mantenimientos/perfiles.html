@@ -27,7 +27,7 @@
     <!-- Mensajes -->
     {% with mensajes = get_flashed_messages(with_categories=true) %}
         {% for categoria, mensaje in mensajes %}
-            <div class="usuarios-alert {{ categoria }}">
+            <div class="usuarios-alert flash-notification {{ categoria }}">
                 {{ mensaje }}
             </div>
         {% endfor %}
@@ -82,6 +82,10 @@
                             {% if perfil.EsAdministrador %}
                                 <span class="perfil-privilegio administrador">
                                     <span></span> Administrador
+                                </span>
+                            {% elif perfil.NombrePerfil|lower == 'cliente' %}
+                                <span class="perfil-privilegio estandar">
+                                    <span></span> Cliente
                                 </span>
                             {% else %}
                                 <span class="perfil-privilegio estandar">

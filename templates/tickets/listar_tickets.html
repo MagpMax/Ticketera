@@ -34,11 +34,14 @@
 
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-        <div class="tickets-errors" role="status">
-            {% for category, message in messages %}
+        {% for category, message in messages %}
+        <div class="tickets-errors {{ 'bulk-notification' if category == 'carga-masiva' else 'flash-notification' }}" role="status">
             <p>{{ message }}</p>
-            {% endfor %}
+            {% if category == 'carga-masiva' %}
+            <button type="button" class="notification-dismiss">Limpiar</button>
+            {% endif %}
         </div>
+        {% endfor %}
         {% endif %}
     {% endwith %}
 
@@ -92,7 +95,9 @@
                         {% endfor %}
                     </select>
                 </div>
+                {% endif %}
 
+                {% if current_user.EsAdministrador or current_user.EsCliente %}
                 <div class="tickets-field">
                     <label for="usuario_id">Usuario</label>
                     <select id="usuario_id" name="usuario_id">
@@ -151,7 +156,7 @@
         </form>
     </section>
 
-    {% if current_user.EsAdministrador and not errores %}
+    {% if (current_user.EsAdministrador or current_user.EsCliente) and not errores %}
     <section class="tickets-export-bar">
         <div>
             <strong>Exportar resultados</strong>
@@ -181,8 +186,10 @@
                 <thead>
                     <tr>
                         <th scope="col">{{ encabezado_orden('N.º', 'id') }}</th>
-                        {% if current_user.EsAdministrador %}
+                        {% if current_user.EsAdministrador or current_user.EsCliente %}
                         <th scope="col">{{ encabezado_orden('Usuario', 'usuario') }}</th>
+                        {% endif %}
+                        {% if current_user.EsAdministrador %}
                         <th scope="col">{{ encabezado_orden('Empresa', 'empresa') }}</th>
                         {% endif %}
                         <th scope="col">{{ encabezado_orden('Título', 'titulo') }}</th>
@@ -192,7 +199,7 @@
                         <th scope="col">{{ encabezado_orden('Cierre', 'cierre') }}</th>
                         <th scope="col">{{ encabezado_orden('Estado', 'estado') }}</th>
                         <th scope="col">{{ encabezado_orden('Total HH', 'total_hh') }}</th>
-                        {% if not current_user.EsAdministrador %}
+                        {% if not current_user.EsAdministrador and not current_user.EsCliente %}
                         <th scope="col">Acción</th>
                         {% endif %}
                     </tr>
@@ -201,8 +208,10 @@
                     {% for ticket in tickets %}
                     <tr>
                         <td class="ticket-number">#{{ ticket.IdTicket }}</td>
-                        {% if current_user.EsAdministrador %}
+                        {% if current_user.EsAdministrador or current_user.EsCliente %}
                         <td>{{ ticket.usuario_creacion.Usuario if ticket.usuario_creacion else 'Sin usuario' }}</td>
+                        {% endif %}
+                        {% if current_user.EsAdministrador %}
                         <td>{{ ticket.usuario_creacion.empresa.NombreEmpresa if ticket.usuario_creacion and ticket.usuario_creacion.empresa else 'Sin empresa' }}</td>
                         {% endif %}
                         <td class="ticket-title-cell">
@@ -230,7 +239,7 @@
                             {% endif %}
                         </td>
                         <td>{{ ticket.TotalHH }}</td>
-                        {% if not current_user.EsAdministrador %}
+                        {% if not current_user.EsAdministrador and not current_user.EsCliente %}
                         <td>
                             {% if ticket.UsuarioCreacion == current_user.IdUsuario and ticket.Estado in ('Abierto', 'En Progreso') %}
                             <a class="ticket-edit-button"
@@ -252,7 +261,7 @@
             <div class="tickets-empty-icon">▤</div>
             <h3>No hay tickets para mostrar</h3>
             <p>Prueba con otros filtros o registra un nuevo ticket.</p>
-            {% if not current_user.EsAdministrador %}
+            {% if not current_user.EsAdministrador and not current_user.EsCliente %}
             <a class="tickets-action-secondary"
                href="{{ url_for('tickets.nuevo_ticket') }}">
                 Crear ticket

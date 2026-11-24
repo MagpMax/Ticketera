@@ -40,7 +40,7 @@ Menú Principal | Registro de Actividades
         {% if messages %}
 
             <div id="notificacionExito"
-                 class="notificacion-exito"
+                 class="notificacion-exito flash-notification"
                  role="status">
 
                 {% for category, message in messages %}
@@ -48,17 +48,6 @@ Menú Principal | Registro de Actividades
                 {% endfor %}
 
             </div>
-
-            <script>
-                window.setTimeout(() => {
-                    const notification =
-                        document.getElementById("notificacionExito");
-
-                    if (notification) {
-                        notification.remove();
-                    }
-                }, 4000);
-            </script>
 
         {% endif %}
 

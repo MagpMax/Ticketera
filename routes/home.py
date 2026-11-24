@@ -12,7 +12,7 @@ home_bp = Blueprint(
 @home_bp.route("/menu")
 @login_required
 def menu():
-    if current_user.EsUsuario:
+    if current_user.EsUsuario or current_user.EsCliente:
         return redirect(url_for("tickets.listar_tickets"))
 
     return render_template(

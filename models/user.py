@@ -73,5 +73,12 @@ class User(UserMixin, db.Model):
             and self.perfil.NombrePerfil.casefold() == "usuario"
         )
 
+    @property
+    def EsCliente(self):
+        return bool(
+            self.perfil
+            and self.perfil.NombrePerfil.casefold() == "cliente"
+        )
+
     def get_id(self):
         return str(self.IdUsuario)

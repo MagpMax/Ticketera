@@ -27,7 +27,7 @@
     <!-- Mensajes del sistema -->
     {% with mensajes = get_flashed_messages(with_categories=true) %}
         {% for categoria, mensaje in mensajes %}
-            <div class="usuarios-alert {{ categoria }}">
+            <div class="usuarios-alert flash-notification {{ categoria }}">
                 {{ mensaje }}
             </div>
         {% endfor %}

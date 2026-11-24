@@ -15,7 +15,7 @@ class SlaConfig(db.Model):
     __tablename__ = "SlaConfig"
     __table_args__ = (
         UniqueConstraint(
-            "IdEmpresa", "IdGrupo", "TipoSla",
+            "IdEmpresa", "IdGrupo", "IdTipoTicket",
             name="uq_sla_empresa_grupo_tipo"
         ),
         CheckConstraint(
@@ -35,9 +35,13 @@ class SlaConfig(db.Model):
     IdGrupo = db.Column(
         db.Integer, db.ForeignKey("GruposTrabajo.IdGrupo"), nullable=False
     )
+    IdTipoTicket = db.Column(
+        db.Integer, db.ForeignKey("TiposTicket.IdTipoTicket"), nullable=False
+    )
     TipoSla = db.Column(db.String(10), nullable=False)
     TiempoRespuestaMinutos = db.Column(db.Integer, nullable=False)
     Activo = db.Column(db.Boolean, nullable=False, default=True, server_default="1")
 
     empresa = db.relationship("Empresa")
     grupo = db.relationship("GrupoTrabajo")
+    tipo_ticket = db.relationship("TipoTicket")

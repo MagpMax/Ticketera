@@ -121,7 +121,87 @@ with app.app_context():
             NombrePerfil="Usuario",
             EsAdministrador=False
         ))
+    if not Perfil.query.filter_by(NombrePerfil="Cliente").first():
+        db.session.add(Perfil(
+            NombrePerfil="Cliente",
+            EsAdministrador=False
+        ))
     db.session.commit()
+
+    # Upgrade legacy SQLite SLA tables without discarding existing rows.
+    # Legacy configurations inherit the default ticket type.
+    sla_columns = {
+        columna["name"]
+        for columna in inspect(db.engine).get_columns("SlaConfig")
+    }
+    sla_uniques = inspect(db.engine).get_unique_constraints("SlaConfig")
+    legacy_sla_schema = (
+        "IdTipoTicket" not in sla_columns
+        or not any(set(constraint.get("column_names") or []) == {
+            "IdEmpresa", "IdGrupo", "IdTipoTicket"
+        } for constraint in sla_uniques)
+    )
+    if legacy_sla_schema:
+        raw_connection = db.engine.raw_connection()
+        try:
+            raw_connection.execute("PRAGMA foreign_keys=OFF")
+            cursor = raw_connection.cursor()
+            cursor.execute("BEGIN")
+            cursor.execute('''
+                CREATE TABLE "SlaConfig_new" (
+                    "IdSlaConfig" INTEGER NOT NULL PRIMARY KEY,
+                    "IdEmpresa" INTEGER NOT NULL REFERENCES "Empresas" ("IdEmpresa"),
+                    "IdGrupo" INTEGER NOT NULL REFERENCES "GruposTrabajo" ("IdGrupo"),
+                    "IdTipoTicket" INTEGER NOT NULL REFERENCES "TiposTicket" ("IdTipoTicket"),
+                    "TipoSla" VARCHAR(10) NOT NULL,
+                    "TiempoRespuestaMinutos" INTEGER NOT NULL,
+                    "Activo" BOOLEAN NOT NULL DEFAULT 1,
+                    CONSTRAINT uq_sla_empresa_grupo_tipo UNIQUE ("IdEmpresa", "IdGrupo", "IdTipoTicket"),
+                    CONSTRAINT ck_sla_tipo_valido CHECK ("TipoSla" IN ('ALTO', 'MEDIO', 'BAJO')),
+                    CONSTRAINT ck_sla_tiempo_positivo CHECK ("TiempoRespuestaMinutos" > 0)
+                )
+            ''')
+            if "IdTipoTicket" in sla_columns:
+                filas_sla = cursor.execute('''SELECT "IdSlaConfig", "IdEmpresa", "IdGrupo", "IdTipoTicket", "TipoSla", "TiempoRespuestaMinutos", "Activo" FROM "SlaConfig"''').fetchall()
+            else:
+                filas_sla = cursor.execute('''SELECT "IdSlaConfig", "IdEmpresa", "IdGrupo", ?, "TipoSla", "TiempoRespuestaMinutos", "Activo" FROM "SlaConfig"''',
+                    (tipo_predeterminado.IdTipoTicket,)).fetchall()
+            prioridad_sla = {"ALTO": 0, "MEDIO": 1, "BAJO": 2}
+            configuraciones_por_clave = {}
+            for fila in filas_sla:
+                clave = (fila[1], fila[2], fila[3])
+                actual = configuraciones_por_clave.get(clave)
+                if actual is None or (
+                    prioridad_sla.get(fila[4], 99), fila[0]
+                ) < (prioridad_sla.get(actual[4], 99), actual[0]):
+                    configuraciones_por_clave[clave] = fila
+            ids_conservados = {fila[0] for fila in configuraciones_por_clave.values()}
+            ganadores_por_id = {
+                fila[0]: configuraciones_por_clave[(fila[1], fila[2], fila[3])][0]
+                for fila in filas_sla
+            }
+            configuracion_por_id = {fila[0]: fila for fila in filas_sla}
+            for id_perdedor, id_ganador in ganadores_por_id.items():
+                if id_perdedor in ids_conservados:
+                    continue
+                perdedora = configuracion_por_id[id_perdedor]
+                cursor.execute('''UPDATE "Tickets"
+                    SET "TipoSla" = COALESCE("TipoSla", ?),
+                        "TiempoRespuestaMinutos" = COALESCE("TiempoRespuestaMinutos", ?),
+                        "IdSlaConfig" = ?
+                    WHERE "IdSlaConfig" = ?''',
+                    (perdedora[4], perdedora[5], id_ganador, id_perdedor))
+            cursor.executemany('''INSERT INTO "SlaConfig_new"
+                ("IdSlaConfig", "IdEmpresa", "IdGrupo", "IdTipoTicket", "TipoSla", "TiempoRespuestaMinutos", "Activo")
+                VALUES (?, ?, ?, ?, ?, ?, ?)''', list(configuraciones_por_clave.values()))
+            cursor.execute('DROP TABLE "SlaConfig"')
+            cursor.execute('ALTER TABLE "SlaConfig_new" RENAME TO "SlaConfig"')
+            raw_connection.commit()
+        except Exception:
+            raw_connection.rollback()
+            raise
+        finally:
+            raw_connection.close()
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@
 <section class="ticket-form-card carga-masiva-card">
 <p class="instrucciones-carga">
     Orden de columnas: Fecha apertura, Fecha cierre, Título, Descripción,
-    Total HH, Tipo, Tipo SLA (opcional) y Estado. Las fechas aceptan AAAA-MM-DD o DD/MM/AAAA; estado:
+    Total HH, Tipo y Estado. El SLA se resuelve automáticamente según empresa, grupo y tipo. Las fechas aceptan AAAA-MM-DD o DD/MM/AAAA; estado:
     Abierto, En Progreso o Cerrado (sin distinción de mayúsculas/minúsculas).
     El tipo también se puede pegar sin distinguir mayúsculas/minúsculas.
     La fecha de cierre puede quedar vacía para estados Abierto o En Progreso.
@@ -37,7 +37,7 @@
                 <th scope="col">Descripción</th>
                 <th scope="col">Total HH</th>
                 <th scope="col">Tipo</th>
-                <th scope="col">Tipo SLA</th>
+                <th scope="col">SLA aplicable</th>
                 <th scope="col">Estado</th>
             </tr>
         </thead>
@@ -61,10 +61,9 @@ const camposTicket = [
         opciones: {{ tipos_ticket | map(attribute="NombreTipo") | list | tojson }}
     },
     {
-        nombre: "tipo_sla",
-        etiqueta: "Tipo SLA (opcional)",
-        opcionVacia: "Sin SLA",
-        opciones: {{ tipos_sla | tojson }}
+        nombre: "sla_display",
+        etiqueta: "SLA aplicable",
+        display: true
     },
     {
         nombre: "estado",
@@ -87,10 +86,13 @@ function agregarFila(valores = []) {
     camposTicket.forEach((campo, indice) => {
         const celda = fila.insertCell();
         celda.dataset.label = campo.etiqueta;
-        const control = campo.opciones
+        const control = campo.display
+            ? document.createElement("output")
+            : campo.opciones
             ? document.createElement("select")
             : document.createElement("input");
-        control.dataset.campo = campo.nombre;
+        if (!campo.display) control.dataset.campo = campo.nombre;
+        else control.textContent = "Selecciona un tipo";
         control.setAttribute("aria-label", campo.etiqueta);
         if (campo.opciones) {
             const opcionInicial = document.createElement("option");
@@ -118,6 +120,18 @@ function agregarFila(valores = []) {
             control.removeAttribute("title");
             actualizarNumerosFila();
         });
+        if (campo.nombre === "tipo_ticket") {
+            control.addEventListener("change", async () => {
+                const salida = fila.cells[indice + 2].querySelector("output");
+                if (!control.value) { salida.textContent = "Selecciona un tipo"; return; }
+                salida.textContent = "Buscando…";
+                try {
+                    const url = `{{ url_for('tickets.sla_resuelto') }}?tipo_ticket=${encodeURIComponent(control.value)}`;
+                    const response = await fetch(url);
+                    salida.textContent = (await response.json()).mensaje;
+                } catch (_) { salida.textContent = "No se pudo consultar el SLA."; }
+            });
+        }
         celda.appendChild(control);
     });
     actualizarNumerosFila();
@@ -212,6 +226,9 @@ function aplicarValorPegado(control, valor) {
         delete control.dataset.valorPegadoInvalido;
         control.removeAttribute("aria-invalid");
         control.removeAttribute("title");
+        if (control.dataset.campo === "tipo_ticket") {
+            control.dispatchEvent(new Event("change", { bubbles: true }));
+        }
     } else {
         control.value = "";
         control.dataset.valorPegadoInvalido = valorNormalizado;
@@ -237,6 +254,15 @@ function mostrarResultado(datos, correcto) {
             lista.appendChild(item);
         });
         resultado.appendChild(lista);
+    }
+    if (datos.avisos && datos.avisos.length) {
+        const listaAvisos = document.createElement("ul");
+        datos.avisos.forEach((aviso) => {
+            const item = document.createElement("li");
+            item.textContent = aviso;
+            listaAvisos.appendChild(item);
+        });
+        resultado.appendChild(listaAvisos);
     }
     const botonLimpiar = document.createElement("button");
     botonLimpiar.type = "button";
@@ -277,10 +303,9 @@ botonGuardar.addEventListener("click", async () => {
         const datos = await respuesta.json();
         mostrarResultado(datos, respuesta.ok && datos.success);
         if (respuesta.ok && datos.success) {
-            cuerpoTabla.replaceChildren();
-            for (let fila = 0; fila < 5; fila += 1) {
-                agregarFila();
-            }
+            window.setTimeout(() => {
+                window.location.assign("{{ url_for('tickets.listar_tickets') }}");
+            }, 1800);
         }
     } catch (error) {
         mostrarResultado({

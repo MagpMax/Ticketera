@@ -18,19 +18,24 @@ estadisticas_bp = Blueprint("estadisticas", __name__)
 def admin_required(view):
     @wraps(view)
     def wrapped_view(*args, **kwargs):
-        if not current_user.EsAdministrador:
+        if not (current_user.EsAdministrador or current_user.EsCliente):
             abort(403)
         return view(*args, **kwargs)
 
     return wrapped_view
 
 
-def _years_with_tickets():
-    years = db.session.query(
+def _years_with_tickets(empresa_id=None):
+    consulta = db.session.query(
         extract("year", Ticket.FechaApertura).label("anio")
     ).filter(
         Ticket.FechaApertura.isnot(None)
-    ).distinct().order_by("anio").all()
+    )
+    if empresa_id is not None:
+        consulta = consulta.join(
+            Ticket.usuario_creacion
+        ).filter(User.IdEmpresa == empresa_id)
+    years = consulta.distinct().order_by("anio").all()
     return [int(row.anio) for row in years]
 
 
@@ -38,10 +43,19 @@ def _years_with_tickets():
 @login_required
 @admin_required
 def pagina_estadisticas():
+    empresa_cliente = current_user.IdEmpresa if current_user.EsCliente else None
+    anios = (
+        _years_with_tickets(empresa_cliente)
+        if not current_user.EsCliente or empresa_cliente is not None
+        else []
+    )
     return render_template(
         "estadisticas.html",
-        empresas=Empresa.query.order_by(Empresa.NombreEmpresa).all(),
-        anios=_years_with_tickets()
+        empresas=(
+            Empresa.query.order_by(Empresa.NombreEmpresa).all()
+            if current_user.EsAdministrador else []
+        ),
+        anios=anios
     )
 
 
@@ -49,10 +63,15 @@ def pagina_estadisticas():
 @login_required
 @admin_required
 def usuarios_por_empresa():
-    try:
-        empresa_id = int(request.args.get("empresa_id", ""))
-    except (TypeError, ValueError):
-        return jsonify(error="Selecciona una empresa válida."), 400
+    if current_user.EsCliente:
+        empresa_id = current_user.IdEmpresa
+        if empresa_id is None:
+            return jsonify(error="Tu usuario no tiene una empresa asignada."), 400
+    else:
+        try:
+            empresa_id = int(request.args.get("empresa_id", ""))
+        except (TypeError, ValueError):
+            return jsonify(error="Selecciona una empresa válida."), 400
 
     empresa = db.session.get(Empresa, empresa_id)
     if empresa is None:
@@ -76,15 +95,24 @@ def usuarios_por_empresa():
 @admin_required
 def datos_estadisticas():
     try:
-        empresa_id = int(request.args.get("empresa_id", ""))
         anio = int(request.args.get("anio", ""))
     except (TypeError, ValueError):
-        return jsonify(error="Selecciona una empresa y un año válidos."), 400
+        return jsonify(error="Selecciona un año válido."), 400
+
+    if current_user.EsCliente:
+        empresa_id = current_user.IdEmpresa
+        if empresa_id is None:
+            return jsonify(error="Tu usuario no tiene una empresa asignada."), 400
+    else:
+        try:
+            empresa_id = int(request.args.get("empresa_id", ""))
+        except (TypeError, ValueError):
+            return jsonify(error="Selecciona una empresa válida."), 400
 
     empresa = db.session.get(Empresa, empresa_id)
     if empresa is None:
         return jsonify(error="La empresa seleccionada no existe."), 404
-    if anio not in _years_with_tickets():
+    if anio not in _years_with_tickets(empresa_id):
         return jsonify(error="El año seleccionado no tiene tickets registrados."), 400
 
     usuario_id = request.args.get("usuario_id", "")

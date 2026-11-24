@@ -19,6 +19,16 @@
         </div>
     </header>
 
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="tickets-errors flash-notification" role="status">
+            {% for category, message in messages %}
+            <p>{{ message }}</p>
+            {% endfor %}
+        </div>
+        {% endif %}
+    {% endwith %}
+
     <!-- =====================================
          ERRORES
     ====================================== -->
@@ -88,7 +98,9 @@
                         {% endfor %}
                     </select>
                 </div>
+                {% endif %}
 
+                {% if current_user.EsAdministrador or current_user.EsCliente %}
                 <div class="tickets-field">
                     <label for="gestion_usuario_id">
                         Usuario
@@ -214,8 +226,10 @@
             <div class="kanban-tarjetas">
                 {% for ticket in tickets if ticket.Estado == estado %}
                 <article class="kanban-tarjeta"
-                         draggable="true"
+                         draggable="{{ 'false' if current_user.EsCliente else 'true' }}"
+                         {% if not current_user.EsCliente %}tabindex="0" role="link" title="Doble clic para editar el ticket"{% else %}title="Consulta de solo lectura"{% endif %}
                          data-ticket-id="{{ ticket.IdTicket }}"
+                         {% if not current_user.EsCliente %}data-edit-url="{{ url_for('tickets.editar_ticket', ticket_id=ticket.IdTicket, origen='tablero') }}"{% endif %}
                          data-estado="{{ estado }}">
                     <!-- IDENTIFICACIÓN -->
                     <div class="kanban-tarjeta-top">
@@ -303,6 +317,14 @@ document.addEventListener("DOMContentLoaded", () => {
     let tarjetaArrastrada = null;
     let estadoOriginal = null;
 
+    function mostrarNotificacion(mensaje) {
+        const notificacion = document.createElement("div");
+        notificacion.className = "tickets-errors flash-notification";
+        notificacion.setAttribute("role", "alert");
+        notificacion.textContent = mensaje;
+        document.querySelector(".kanban-page").prepend(notificacion);
+    }
+
     // ACTUALIZAR CONTADORES
     function actualizarContadores() {
         columnas.forEach(columna => {
@@ -322,6 +344,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // INICIAR ARRASTRE
     document.querySelectorAll(".kanban-tarjeta").forEach(tarjeta => {
+        tarjeta.addEventListener("dblclick", () => {
+            if (tarjeta.dataset.editUrl) {
+                window.location.assign(tarjeta.dataset.editUrl);
+            }
+        });
+        tarjeta.addEventListener("keydown", event => {
+            if (event.key === "Enter" && tarjeta.dataset.editUrl) {
+                event.preventDefault();
+                window.location.assign(tarjeta.dataset.editUrl);
+            }
+        });
+
         tarjeta.addEventListener("dragstart", event => {
             tarjetaArrastrada = tarjeta;
             estadoOriginal = tarjeta.dataset.estado;
@@ -421,7 +455,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 contenedorOriginal.appendChild(tarjeta);
                 tarjeta.dataset.estado = estadoAnterior;
                 actualizarContadores();
-                window.alert(error.message);
+                mostrarNotificacion(error.message);
             }
         });
     });

@@ -2830,6 +2830,16 @@ input[type="checkbox"] {
     font-size: 11px;
 }
 
+.notification-dismiss {
+    margin-top: 8px;
+    padding: 6px 12px;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
 .tickets-errors ul {
     margin: 7px 0 0;
     padding-left: 18px;

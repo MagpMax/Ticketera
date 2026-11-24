@@ -116,7 +116,7 @@
                     {% if es_administrador %}
                         Administrador
                     {% else %}
-                        Usuario estándar
+                        {{ 'Cliente' if nombre|lower == 'cliente' else 'Usuario estándar' }}
                     {% endif %}
                 </span>
 
@@ -157,14 +157,20 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const administrador = document.getElementById("es_administrador");
     const etiqueta = document.getElementById("perfilAdminLabel");
+    const nombrePerfil = document.getElementById("nombre");
 
     function actualizarEtiqueta() {
-        etiqueta.textContent = administrador.checked
-            ? "Administrador"
-            : "Usuario estándar";
+        if (administrador.checked) {
+            etiqueta.textContent = "Administrador";
+        } else {
+            etiqueta.textContent = nombrePerfil.value.trim().toLowerCase() === "cliente"
+                ? "Cliente"
+                : "Usuario estándar";
+        }
     }
 
     administrador.addEventListener("change", actualizarEtiqueta);
+    nombrePerfil.addEventListener("input", actualizarEtiqueta);
 
     actualizarEtiqueta();
 

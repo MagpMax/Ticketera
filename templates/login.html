@@ -87,7 +87,7 @@
             <!-- MENSAJES FLASK -->
             {% with mensajes = get_flashed_messages(with_categories=true) %}
                 {% for categoria, mensaje in mensajes %}
-                    <div class="alert {{ categoria }}">
+                    <div class="alert flash-notification {{ categoria }}">
                         {{ mensaje }}
                     </div>
                 {% endfor %}
@@ -418,5 +418,6 @@
 
 </div>
 
+<script src="{{ url_for('static', filename='js/notificaciones.js') }}"></script>
 </body>
 </html>
