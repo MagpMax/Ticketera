@@ -139,7 +139,7 @@
 
             <div class="tickets-filter-actions">
                 <span class="tickets-filter-note">
-                    Puedes combinar varios criterios de búsqueda.
+                    
                 </span>
                 <div>
                     <a class="tickets-clear-button"
@@ -410,6 +410,24 @@ document.addEventListener("DOMContentLoaded", () => {
             const contenedorNuevo = columna.querySelector(
                 ".kanban-tarjetas"
             );
+            let observacionReapertura = "";
+            if (
+                estadoAnterior === "Cerrado" &&
+                ["Abierto", "En Progreso"].includes(nuevoEstado)
+            ) {
+                const observacion = window.prompt(
+                    "Ingresa la observación que respalda la reapertura del ticket:",
+                    ""
+                );
+                if (observacion === null) return;
+                observacionReapertura = observacion.trim();
+                if (!observacionReapertura) {
+                    window.alert(
+                        "La observación es obligatoria para reabrir el ticket."
+                    );
+                    return;
+                }
+            }
 
             // ACTUALIZACIÓN VISUAL OPTIMISTA
             contenedorNuevo.appendChild(tarjeta);
@@ -427,7 +445,8 @@ document.addEventListener("DOMContentLoaded", () => {
                             "Content-Type": "application/json"
                         },
                         body: JSON.stringify({
-                            estado: nuevoEstado
+                            estado: nuevoEstado,
+                            observacion_reapertura: observacionReapertura
                         })
                     }
                 );

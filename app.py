@@ -9,6 +9,7 @@ from models.company import Empresa
 from models.role import Perfil
 from models.sla import SlaConfig
 from models.tipo_ticket import TipoTicket
+from models.ticket_historial import TicketHistorialEstado
 from models.user import User
 from models.work_group import GrupoTrabajo
 from routes.home import home_bp
@@ -97,6 +98,15 @@ with app.app_context():
         db.session.execute(text(
             'ALTER TABLE "Tickets" ADD COLUMN "TiempoRespuestaMinutos" INTEGER'
         ))
+    if "FechaEnProgreso" not in columnas_ticket:
+        db.session.execute(text(
+            'ALTER TABLE "Tickets" ADD COLUMN "FechaEnProgreso" DATETIME'
+        ))
+    if "AvisoSlaEnviado" not in columnas_ticket:
+        db.session.execute(text(
+            'ALTER TABLE "Tickets" ADD COLUMN "AvisoSlaEnviado" '
+            'BOOLEAN NOT NULL DEFAULT 0'
+        ))
 
     tipo_predeterminado = TipoTicket.query.filter_by(
         NombreTipo="Incidente"
@@ -116,9 +126,9 @@ with app.app_context():
             NombrePerfil="Administrador",
             EsAdministrador=True
         ))
-    if not Perfil.query.filter_by(NombrePerfil="Usuario").first():
+    if not Perfil.query.filter_by(NombrePerfil="Colaborador").first():
         db.session.add(Perfil(
-            NombrePerfil="Usuario",
+            NombrePerfil="Colaborador",
             EsAdministrador=False
         ))
     if not Perfil.query.filter_by(NombrePerfil="Cliente").first():
@@ -128,8 +138,9 @@ with app.app_context():
         ))
     db.session.commit()
 
-    # Upgrade legacy SQLite SLA tables without discarding existing rows.
-    # Legacy configurations inherit the default ticket type.
+    # Actualizar tablas SLA de SQLite heredadas sin descartar las filas existentes.
+    # Las configuraciones heredadas heredan el tipo de ticket predeterminado.
+
     sla_columns = {
         columna["name"]
         for columna in inspect(db.engine).get_columns("SlaConfig")

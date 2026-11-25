@@ -70,7 +70,7 @@ class User(UserMixin, db.Model):
     def EsUsuario(self):
         return bool(
             self.perfil
-            and self.perfil.NombrePerfil.casefold() == "usuario"
+            and self.perfil.NombrePerfil.casefold() in {"usuario", "colaborador"}
         )
 
     @property

@@ -65,6 +65,11 @@
             {% if modo_edicion %}
             <input type="hidden" name="origen_edicion" value="{{ origen_edicion|default('lista') }}">
             {% endif %}
+            <input
+                type="hidden"
+                id="observacion_reapertura"
+                name="observacion_reapertura"
+                value="{{ observacion_reapertura|default('') }}">
 
             <!-- FILA 1: FECHAS -->
             <div class="ticket-form-grid">
@@ -78,13 +83,20 @@
                         id="fecha_apertura"
                         name="fecha_apertura"
                         required
+                        {% if modo_edicion %}disabled{% endif %}
                         value="{{ valores.get('fecha_apertura', fecha.strftime('%Y-%m-%d')) }}">
+                    {% if modo_edicion %}
+                    <input
+                        type="hidden"
+                        name="fecha_apertura"
+                        value="{{ valores.get('fecha_apertura', fecha.strftime('%Y-%m-%d')) }}">
+                    {% endif %}
                 </div>
 
                 <div class="ticket-field">
                     <label for="fecha_cierre">
                         Fecha de cierre
-                        <span class="optional">(según estado)</span>
+                        <span class="optional"></span>
                     </label>
                     <input
                         type="date"
@@ -92,7 +104,7 @@
                         name="fecha_cierre"
                         value="{{ valores.get('fecha_cierre', '') }}">
                     <small>
-                        Obligatoria únicamente para tickets cerrados.
+
                     </small>
                 </div>
 
@@ -146,7 +158,7 @@
                 <div class="ticket-field">
                     <label>SLA aplicable</label>
                     <output id="sla_resuelto" aria-live="polite">{{ sla_mensaje|default('Selecciona un tipo de ticket para resolver el SLA.') }}</output>
-                    <small>Se determina automáticamente según empresa, grupo y tipo de ticket.</small>
+
                 </div>
 
                 <!-- FILA 3: TÍTULO -->
@@ -207,7 +219,7 @@
                 </span>
                 <div class="ticket-form-actions">
                     <a class="ticket-cancel-button"
-                       href="{{ url_for('tickets.listar_tickets') }}">
+                       href="{{ url_for('tickets.gestion_tickets') if modo_edicion and origen_edicion|default('lista') == 'tablero' else url_for('tickets.listar_tickets') }}">
                         Cancelar
                     </a>
                     <button type="submit" class="ticket-save-button">
@@ -230,6 +242,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const tipoTicket = document.getElementById("tipo_ticket");
     const slaResuelto = document.getElementById("sla_resuelto");
     const modoEdicion = {{ modo_edicion|tojson }};
+    const estadoOriginal = {{ (ticket.Estado if modo_edicion else None)|tojson }};
     const tipoTicketOriginal = {{ tipo_ticket_original|default('')|tojson }};
     if (tipoTicket && slaResuelto) {
         const actualizarSla = async () => {
@@ -260,6 +273,10 @@ document.addEventListener("DOMContentLoaded", function () {
     const estadoTicket = document.querySelector(
         '[name="estado"]'
     );
+    const formularioTicket = document.getElementById("ticketForm");
+    const observacionReapertura = document.getElementById(
+        "observacion_reapertura"
+    );
 
     if (!fechaApertura || !fechaCierre || !estadoTicket) {
         return;
@@ -288,7 +305,42 @@ document.addEventListener("DOMContentLoaded", function () {
 
     fechaApertura.addEventListener("input", validarFechas);
     fechaCierre.addEventListener("input", validarFechas);
-    estadoTicket.addEventListener("change", validarFechas);
+    estadoTicket.addEventListener("change", function () {
+        if (
+            modoEdicion &&
+            estadoOriginal === "Cerrado" &&
+            estadoTicket.value !== "Cerrado"
+        ) {
+            fechaCierre.value = "";
+        }
+        validarFechas();
+    });
+
+    formularioTicket.addEventListener("submit", function (event) {
+        const esReapertura = (
+            modoEdicion &&
+            estadoOriginal === "Cerrado" &&
+            ["Abierto", "En Progreso"].includes(estadoTicket.value)
+        );
+        if (!esReapertura) {
+            return;
+        }
+
+        const observacion = window.prompt(
+            "Ingresa la observación que respalda la reapertura del ticket:",
+            observacionReapertura.value
+        );
+        if (observacion === null) {
+            event.preventDefault();
+            return;
+        }
+        if (!observacion.trim()) {
+            event.preventDefault();
+            window.alert("La observación es obligatoria para reabrir el ticket.");
+            return;
+        }
+        observacionReapertura.value = observacion.trim();
+    });
 
     validarFechas();
 

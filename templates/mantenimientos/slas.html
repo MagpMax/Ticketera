@@ -8,7 +8,7 @@
         <div>
             <span class="usuarios-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
             <h2>Acuerdos de nivel de servicio</h2>
-            <p>Define los tiempos por empresa, grupo, tipo de ticket y nivel.</p>
+
         </div>
         <div class="usuarios-actions">
             <a class="usuarios-btn usuarios-btn-primary" href="{{ url_for('maintenance.editar_sla') }}">
@@ -27,14 +27,16 @@
         <div class="usuarios-summary-icon">◷</div>
         <div>
             <strong>Configuraciones de SLA</strong>
-            <span>Los tiempos se conservan en minutos para cada ticket nuevo.</span>
+
         </div>
         <div class="usuarios-summary-count">{{ configuraciones|length }}</div>
     </div>
 
     <div class="usuarios-table-card">
         <div class="usuarios-table-heading">
-            <div><h3>Listado de SLA</h3><p>Alto, Medio y Bajo son niveles fijos del sistema.</p></div>
+            <div><h3>Listado de SLA</h3>
+
+            </div>
             <span class="usuarios-table-label">SERVICIOS</span>
         </div>
         <div class="usuarios-table-wrapper">

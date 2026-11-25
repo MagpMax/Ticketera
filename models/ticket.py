@@ -49,6 +49,18 @@ class Ticket(db.Model):
 
     TiempoRespuestaMinutos = db.Column(db.Integer, nullable=True)
 
+    FechaEnProgreso = db.Column(
+        db.DateTime,
+        nullable=True,
+        default=None
+    )
+
+    AvisoSlaEnviado = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=False
+    )
+
     UsuarioCreacion = db.Column(
         db.Integer,
         db.ForeignKey(

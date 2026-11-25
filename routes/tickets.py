@@ -29,6 +29,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font
 
 from models.ticket import Ticket
+from models.ticket_historial import TicketHistorialEstado
 from models import db
 from models.company import Empresa
 from models.tipo_ticket import TipoTicket
@@ -126,6 +127,27 @@ def _asociar_sla_al_ticket(ticket, usuario, tipo_ticket):
         ticket.IdSlaConfig = sla.IdSlaConfig
         ticket.TipoSla = sla.TipoSla
         ticket.TiempoRespuestaMinutos = sla.TiempoRespuestaMinutos
+
+
+def _crear_historial_estado(
+    ticket,
+    estado_anterior,
+    estado_nuevo,
+    fecha_cambio=None,
+    observacion=None
+):
+    return TicketHistorialEstado(
+        IdTicket=ticket.IdTicket,
+        EstadoAnterior=estado_anterior,
+        EstadoNuevo=estado_nuevo,
+        FechaCambio=fecha_cambio or datetime.now(),
+        IdUsuario=(
+            current_user.IdUsuario
+            if current_user.is_authenticated
+            else None
+        ),
+        Observacion=observacion
+    )
 
 
 def _mensaje_sla_ticket(ticket):
@@ -338,6 +360,7 @@ def guardar_tickets_masivos():
     errores = []
     avisos = []
     tickets_validos = []
+    fechas_creacion = []
     tipos_por_nombre = _mapear_tipos_ticket(_obtener_tipos_ticket())
     for numero_fila, fila in enumerate(datos["tickets"], start=1):
         if not isinstance(fila, dict):
@@ -370,6 +393,7 @@ def guardar_tickets_masivos():
             )
             continue
 
+        fecha_creacion = datetime.now()
         ticket = Ticket(
             FechaApertura=fechas["fecha_apertura"],
             FechaCierre=fechas.get("fecha_cierre"),
@@ -377,6 +401,12 @@ def guardar_tickets_masivos():
             Descripcion=valores["descripcion"],
             TotalHH=total_hh,
             Estado=valores["estado"],
+            FechaEnProgreso=(
+                fecha_creacion
+                if valores["estado"] == "En Progreso"
+                else None
+            ),
+            AvisoSlaEnviado=False,
             tipo_ticket=tipo_ticket,
             UsuarioCreacion=current_user.IdUsuario
         )
@@ -387,6 +417,7 @@ def guardar_tickets_masivos():
             )
         _asociar_sla_al_ticket(ticket, current_user._get_current_object(), tipo_ticket)
         tickets_validos.append(ticket)
+        fechas_creacion.append(fecha_creacion)
 
     if not tickets_validos and not errores:
         errores.append("Ingresa al menos un ticket antes de guardar.")
@@ -405,6 +436,17 @@ def guardar_tickets_masivos():
 
     try:
         db.session.add_all(tickets_validos)
+        db.session.flush()
+        db.session.add_all(
+            _crear_historial_estado(
+                ticket,
+                None,
+                ticket.Estado,
+                fecha_cambio=fecha_creacion,
+                observacion="Creación de ticket"
+            )
+            for ticket, fecha_creacion in zip(tickets_validos, fechas_creacion)
+        )
         db.session.commit()
     except SQLAlchemyError:
         db.session.rollback()
@@ -611,8 +653,40 @@ def actualizar_estado_ticket(ticket_id):
     ):
         abort(403)
 
+    estado_anterior = ticket.Estado
+    estado_cambiado = estado_anterior != estado
+    es_reapertura = (
+        estado_anterior == "Cerrado"
+        and estado in ("Abierto", "En Progreso")
+    )
+    observacion_reapertura = datos.get("observacion_reapertura", "")
+    if not isinstance(observacion_reapertura, str):
+        observacion_reapertura = ""
+    observacion_reapertura = observacion_reapertura.strip()
+    if es_reapertura and not observacion_reapertura:
+        return jsonify({
+            "success": False,
+            "mensaje": "La observación es obligatoria para reabrir el ticket."
+        }), 400
+
+    fecha_cambio = datetime.now() if estado_cambiado else None
     ticket.Estado = estado
-    ticket.FechaCierre = datetime.now() if estado == "Cerrado" else None
+    if estado_cambiado and estado == "En Progreso":
+        ticket.FechaEnProgreso = fecha_cambio
+        ticket.AvisoSlaEnviado = False
+    ticket.FechaCierre = (
+        datetime.now() if estado == "Cerrado" else None
+    )
+    if estado_cambiado:
+        db.session.add(_crear_historial_estado(
+            ticket,
+            estado_anterior,
+            estado,
+            fecha_cambio=fecha_cambio,
+            observacion=(
+                observacion_reapertura if es_reapertura else None
+            )
+        ))
     try:
         db.session.commit()
     except SQLAlchemyError:
@@ -952,11 +1026,30 @@ def guardar_ticket(ticket_id=None):
         campo: request.form.get(campo, "").strip()
         for campo in CAMPOS_TICKET
     }
+    if ticket_id is not None:
+        valores["fecha_apertura"] = ticket.FechaApertura.strftime("%Y-%m-%d")
+
+    estado_anterior = ticket.Estado if ticket_id is not None else None
+    estado_cambiado = (
+        ticket_id is not None
+        and estado_anterior != valores["estado"]
+    )
+    es_reapertura = (
+        estado_anterior == "Cerrado"
+        and valores["estado"] in ("Abierto", "En Progreso")
+    )
+    observacion_reapertura = request.form.get(
+        "observacion_reapertura",
+        ""
+    ).strip()
+
     tipos_ticket = _obtener_tipos_ticket()
     errores, fechas, total_hh, tipo_ticket = _validar_valores_ticket(
         valores,
         _mapear_tipos_ticket(tipos_ticket)
     )
+    if es_reapertura and not observacion_reapertura:
+        errores.append("La observación es obligatoria para reabrir el ticket.")
 
     if errores:
         return render_template(
@@ -972,11 +1065,29 @@ def guardar_ticket(ticket_id=None):
             sla_mensaje=_mensaje_sla_ticket(ticket),
             tipo_ticket_original=(
                 ticket.tipo_ticket.NombreTipo if ticket.tipo_ticket else ""
-            )
+            ),
+            observacion_reapertura=observacion_reapertura
         ), 400
 
-    ticket.FechaApertura = fechas["fecha_apertura"]
-    ticket.FechaCierre = fechas.get("fecha_cierre")
+    fecha_cambio = (
+        datetime.now()
+        if ticket_id is None or estado_cambiado
+        else None
+    )
+
+    if ticket_id is None:
+        ticket.FechaApertura = fechas["fecha_apertura"]
+        ticket.FechaEnProgreso = (
+            fecha_cambio if valores["estado"] == "En Progreso" else None
+        )
+        ticket.AvisoSlaEnviado = False
+    elif estado_cambiado and valores["estado"] == "En Progreso":
+        ticket.FechaEnProgreso = fecha_cambio
+        ticket.AvisoSlaEnviado = False
+
+    ticket.FechaCierre = (
+        None if es_reapertura else fechas.get("fecha_cierre")
+    )
     ticket.Titulo = valores["titulo"]
     ticket.Descripcion = valores["descripcion"]
     ticket.TotalHH = total_hh
@@ -995,6 +1106,25 @@ def guardar_ticket(ticket_id=None):
         _asociar_sla_al_ticket(ticket, user, tipo_ticket)
 
     db.session.add(ticket)
+    db.session.flush()
+    if ticket_id is None:
+        db.session.add(_crear_historial_estado(
+            ticket,
+            None,
+            ticket.Estado,
+            fecha_cambio=fecha_cambio,
+            observacion="Creación de ticket"
+        ))
+    elif estado_cambiado:
+        db.session.add(_crear_historial_estado(
+            ticket,
+            estado_anterior,
+            ticket.Estado,
+            fecha_cambio=fecha_cambio,
+            observacion=(
+                observacion_reapertura if es_reapertura else None
+            )
+        ))
 
     db.session.commit()
 
