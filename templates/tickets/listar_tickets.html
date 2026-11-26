@@ -198,6 +198,9 @@
                         <th scope="col">{{ encabezado_orden('Apertura', 'apertura') }}</th>
                         <th scope="col">{{ encabezado_orden('Cierre', 'cierre') }}</th>
                         <th scope="col">{{ encabezado_orden('Estado', 'estado') }}</th>
+
+                        {# Columna con el tiempo restante del SLA y su estado de semáforo. #}
+                        <th scope="col">SLA restante</th>
                         <th scope="col">{{ encabezado_orden('Total HH', 'total_hh') }}</th>
                         {% if not current_user.EsAdministrador and not current_user.EsCliente %}
                         <th scope="col">Acción</th>
@@ -237,6 +240,34 @@
                             {% else %}
                             <span class="ticket-status status-default"><span class="status-dot"></span>{{ ticket.Estado }}</span>
                             {% endif %}
+                        </td>
+                        <td>
+                            {# Pasa al contador el plazo efectivo, estado, horario, umbrales y hora local del servidor. #}
+                            {% set sla_config = ticket.sla_config %}
+                            {% set sla_datos = datos_sla_por_ticket[ticket.IdTicket] %}
+                            <span class="sla-countdown sla-neutral"
+                              data-estado="{{ ticket.Estado }}"
+                              data-tiene-sla="{{ 'true' if sla_config else 'false' }}"
+                              data-fecha-en-progreso="{{ (ticket.FechaEnProgreso.timestamp() * 1000)|int if ticket.FechaEnProgreso else '' }}"
+                              data-minutos-sla="{{ sla_config.TiempoRespuestaMinutos if sla_config else '' }}"
+                              data-segundos-restantes="{{ sla_datos.segundos_restantes if sla_datos.segundos_restantes is not none else '' }}"
+                              data-sla-en-horario="{{ 'true' if sla_datos.sla_en_horario else 'false' }}"
+                              data-es24x7="{{ 'true' if sla_config and sla_config.Es24x7 else 'false' }}"
+                              data-dias-habilitados="{{ sla_config.DiasHabilitados if sla_config else '0,1,2,3,4' }}"
+                              data-hora-inicio="{{ sla_config.HoraInicio if sla_config else '09:00' }}"
+                              data-hora-fin="{{ sla_config.HoraFin if sla_config else '18:00' }}"
+                              data-pct-verde="{{ sla_config.PorcentajeVerde if sla_config else 70 }}"
+                              data-pct-amarillo="{{ sla_config.PorcentajeAmarillo if sla_config else 30 }}"
+                              data-server-now="{{ server_now_epoch_ms }}"
+                              data-server-now-local="{{ server_now_local }}">
+                            {% if not sla_config %}Sin SLA
+                            {% elif ticket.Estado == 'Abierto' %}Sin iniciar
+                            {% elif ticket.Estado == 'Cerrado' %}Finalizado
+                            {% elif ticket.Estado == 'En Progreso' and not ticket.FechaEnProgreso %}Sin fecha de inicio
+                            {% elif ticket.Estado == 'En Progreso' and not sla_config.TiempoRespuestaMinutos %}SLA sin duración
+                            {% elif ticket.Estado == 'En Progreso' %}Calculando…
+                            {% else %}{{ ticket.Estado }}{% endif %}
+                            </span>
                         </td>
                         <td>{{ ticket.TotalHH }}</td>
                         {% if not current_user.EsAdministrador and not current_user.EsCliente %}
@@ -349,5 +380,7 @@
     });
 })();
 </script>
+{# Inicia la actualización en vivo de los contadores SLA del listado. #}
+<script src="{{ url_for('static', filename='js/sla_contador.js') }}"></script>
 
 {% endblock %}

@@ -2,8 +2,8 @@
    REGISTRO DE ACTIVIDADES
    Hoja de estilos unificada y optimizada
    - Aplicación principal
-   - Portada / login
-   - Dashboard de vista previa
+   - Portada / inicio de sesión
+   - Panel de control de vista previa
 ========================================================= */
 
 /* ------------------------------
@@ -464,7 +464,7 @@ input[type="checkbox"] {
 }
 
 /* =========================================================
-   3. PORTADA Y LOGIN
+   3. PORTADA E INICIO DE SESIÓN
 ========================================================= */
 
 .landing-page {
@@ -577,7 +577,7 @@ input[type="checkbox"] {
     font-size: 10px;
 }
 
-/* Login */
+/* Inicio de sesión */
 
 .login-container {
     width: 320px;
@@ -771,7 +771,7 @@ input[type="checkbox"] {
     box-shadow: 0 -10px 45px rgba(0, 0, 0, .20);
 }
 
-/* Sidebar de la vista previa */
+/* Barra lateral de la vista previa */
 
 .mock-sidebar {
     flex: 0 0 180px;
@@ -1331,7 +1331,7 @@ input[type="checkbox"] {
 }
 
 /* =========================================================
-   6. RESPONSIVE
+   6. DISEÑO ADAPTABLE
 ========================================================= */
 
 @media (max-width: 1250px) {
@@ -1792,7 +1792,7 @@ input[type="checkbox"] {
     font-size: 13px;
 }
 
-/* RESPONSIVE */
+/* ADAPTABLE */
 
 @media (max-width: 1050px) {
 
@@ -2187,7 +2187,7 @@ input[type="checkbox"] {
     margin: 0;
 }
 
-/* RESPONSIVE */
+/* ADAPTABLE */
 
 @media (max-width: 1050px) {
 
@@ -2371,7 +2371,7 @@ input[type="checkbox"] {
     font-size: 11px;
 }
 
-/* GRID DE FILTROS */
+/* CUADRÍCULA DE FILTROS */
 
 .tickets-filter-grid {
     display: grid;
@@ -2912,7 +2912,7 @@ input[type="checkbox"] {
     color: #8293aa;
 }
 
-/* RESPONSIVE */
+/* ADAPTABLE */
 
 @media (max-width: 1000px) {
     .tickets-filter-grid {
@@ -3365,7 +3365,7 @@ input[type="checkbox"] {
     font-size: 10px;
 }
 
-/* Responsive */
+/* Adaptable */
 
 @media (max-width: 850px) {
     .usuarios-header {
@@ -3767,7 +3767,7 @@ input[type="checkbox"] {
     font-size: 11px;
 }
 
-/* RESPONSIVE */
+/* ADAPTABLE */
 
 @media (max-width: 1050px) {
 
@@ -4013,7 +4013,7 @@ input[type="checkbox"] {
     font-weight: 700;
 }
 
-/* Switch */
+/* Interruptor */
 
 .usuario-switch {
     position: relative;
@@ -4152,7 +4152,7 @@ input[type="checkbox"] {
     margin: 4px 0;
 }
 
-/* Responsive */
+/* Adaptable */
 
 @media (max-width: 768px) {
 
@@ -4248,7 +4248,7 @@ input[type="checkbox"] {
     justify-content: center;
 }
 
-/* Responsive */
+/* Adaptable */
 
 @media (max-width: 768px) {
     .perfiles-page .usuarios-header {
@@ -4321,7 +4321,7 @@ input[type="checkbox"] {
     line-height: 1.5;
 }
 
-/* Switch administrador */
+/* Interruptor de administrador */
 
 .perfil-admin-switch {
     position: relative;
@@ -4407,7 +4407,7 @@ input[type="checkbox"] {
     line-height: 1.6;
 }
 
-/* Responsive */
+/* Adaptable */
 
 @media (max-width: 768px) {
 
@@ -4469,7 +4469,7 @@ input[type="checkbox"] {
     justify-content: center;
 }
 
-/* Responsive */
+/* Adaptable */
 
 @media (max-width: 768px) {
 
@@ -4642,7 +4642,7 @@ input[type="checkbox"] {
     justify-content: center;
 }
 
-/* Responsive */
+/* Adaptable */
 
 @media (max-width: 768px) {
 
@@ -4766,7 +4766,7 @@ input[type="checkbox"] {
     font-family: inherit;
 }
 
-/* Responsive */
+/* Adaptable */
 
 @media (max-width: 768px) {
 
@@ -4852,7 +4852,7 @@ input[type="checkbox"] {
     justify-content: center;
 }
 
-/* Responsive */
+/* Adaptable */
 
 @media (max-width: 768px) {
 
@@ -4889,7 +4889,7 @@ input[type="checkbox"] {
     color: var(--purple);
 }
 
-/* Fieldset de empresas */
+/* Grupo de campos de empresas */
 
 .grupo-empresas-fieldset {
     min-width: 0;
@@ -4950,7 +4950,7 @@ input[type="checkbox"] {
     pointer-events: none;
 }
 
-/* Checkbox personalizado */
+/* Casilla de verificación personalizada */
 
 .grupo-empresa-checkbox {
     display: inline-flex;
@@ -5041,7 +5041,7 @@ input[type="checkbox"] {
     font-size: 11px;
 }
 
-/* Responsive */
+/* Adaptable */
 
 @media (max-width: 768px) {
 
@@ -5658,4 +5658,198 @@ input[type="checkbox"] {
 .kanban-cerrado .kanban-tarjeta.kanban-actualizado {
     border-color: #64e7a2;
     box-shadow: 0 0 0 2px rgba(100, 231, 162, .15);
+}
+/* Presentación del contador SLA según su estado de semáforo. */
+.sla-countdown {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 95px;
+    padding: 5px 8px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.sla-countdown.sla-neutral {
+    border-color: #465267;
+    background: #202a3a;
+    color: #b7c2d3;
+    font-family: inherit;
+    font-weight: 600;
+}
+
+.sla-countdown.sla-verde {
+    border-color: #287b59;
+    background: rgba(100, 231, 162, .12);
+    color: #75edaa;
+}
+
+.sla-countdown.sla-amarillo {
+    border-color: #8a6c2f;
+    background: rgba(255, 208, 91, .12);
+    color: #ffd76f;
+}
+
+.sla-countdown.sla-rojo,
+.sla-countdown.sla-vencido {
+    border-color: #854454;
+    background: rgba(255, 130, 151, .12);
+    color: #ff9bad;
+}
+
+.sla-countdown.sla-fuera-horario {
+    border-style: dashed;
+    opacity: .85;
+}
+
+.sla-thresholds {
+    color: #cbd7e8;
+    font-size: 10px;
+    white-space: nowrap;
+}
+
+.sla-schedule-summary {
+    color: #cbd7e8;
+    font-size: 10px;
+    white-space: nowrap;
+}
+
+.sla-schedule-fields {
+    min-width: 0;
+    margin: 0;
+    padding: 14px;
+    border: 1px solid #465267;
+    border-radius: 8px;
+    background: rgba(21, 30, 44, .45);
+    transition: opacity .18s ease;
+}
+
+.sla-schedule-fields:disabled {
+    opacity: .48;
+}
+
+.sla-schedule-fields legend {
+    padding: 0 6px;
+    color: #dce5f2;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.sla-days-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.sla-day-option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 5px;
+    border: 1px solid #465267;
+    border-radius: 6px;
+    background: #192333;
+    color: #cbd7e8;
+    font-size: 10px;
+}
+
+.sla-day-option input {
+    accent-color: var(--blue);
+}
+
+.sla-hours-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.sla-hours-grid .usuario-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.sla-hours-grid label {
+    color: #dce5f2;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.sla-24x7-field > label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sla-preview {
+    gap: 8px;
+    padding-top: 5px;
+}
+
+.sla-preview-bar {
+    display: flex;
+    width: 100%;
+    height: 14px;
+    overflow: hidden;
+    border: 1px solid #465267;
+    border-radius: 999px;
+    background: #202a3a;
+}
+
+.sla-preview-segment {
+    display: block;
+    height: 100%;
+    transition: width .18s ease;
+}
+
+.sla-preview-rojo {
+    background: #d65b72;
+}
+
+.sla-preview-amarillo {
+    background: #d8a93f;
+}
+
+.sla-preview-verde {
+    background: #38a875;
+}
+
+.sla-preview-scale {
+    display: flex;
+    justify-content: space-between;
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.sla-preview-summary {
+    margin: 0;
+    color: #cbd7e8;
+    font-size: 11px;
+}
+
+.sla-preview.is-invalid .sla-preview-summary {
+    color: #ff9bad;
+}
+
+@media (max-width: 768px) {
+    .sla-thresholds {
+        white-space: normal;
+    }
+
+    .sla-schedule-summary {
+        white-space: normal;
+    }
+
+    .sla-days-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
 }

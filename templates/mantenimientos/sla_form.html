@@ -63,6 +63,52 @@
                     <input id="horas" name="horas" type="number" min="0.000001" step="any" required value="{{ horas }}" placeholder="Ej: 4 o 1.5">
                     <small>Debe equivaler a un número entero de minutos.</small>
                 </div>
+                <div class="usuario-form-field">
+                    <label for="porcentaje_verde">Umbral Verde desde (%) <span class="required">*</span></label>
+                    <input id="porcentaje_verde" name="porcentaje_verde" type="number" min="1" max="100" step="1" required value="{{ porcentaje_verde }}">
+                </div>
+                <div class="usuario-form-field">
+                    <label for="porcentaje_amarillo">Umbral Amarillo desde (%) <span class="required">*</span></label>
+                    <input id="porcentaje_amarillo" name="porcentaje_amarillo" type="number" min="1" max="100" step="1" required value="{{ porcentaje_amarillo }}">
+                </div>
+                <div class="usuario-form-field usuario-field-full sla-preview" aria-live="polite">
+                    <div class="sla-preview-bar" aria-hidden="true">
+                        <span class="sla-preview-segment sla-preview-rojo"></span>
+                        <span class="sla-preview-segment sla-preview-amarillo"></span>
+                        <span class="sla-preview-segment sla-preview-verde"></span>
+                    </div>
+                    <div class="sla-preview-scale"><span>0%</span><span>100%</span></div>
+                    <p class="sla-preview-summary"></p>
+                </div>
+                <div class="usuario-form-field usuario-field-full sla-24x7-field">
+                    <label for="es_24x7">
+                        <input id="es_24x7" name="es_24x7" type="checkbox" {% if es_24x7 %}checked{% endif %}>
+                        SLA 24×7
+                    </label>
+                    <small>Al activarlo, el plazo corre todos los días y a toda hora.</small>
+                </div>
+                <fieldset class="usuario-form-field usuario-field-full sla-schedule-fields" id="sla_schedule_fields" {% if es_24x7 %}disabled aria-disabled="true"{% endif %}>
+                    <legend>Días y horario laboral</legend>
+                    <div class="sla-days-grid">
+                        {% for dia, etiqueta in dias_semana %}
+                        <label class="sla-day-option">
+                            <input type="checkbox" name="dias_habilitados" value="{{ dia }}" {% if dia in dias_habilitados %}checked{% endif %}>
+                            <span>{{ etiqueta }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                    <div class="sla-hours-grid">
+                        <div class="usuario-form-field">
+                            <label for="hora_inicio">Desde</label>
+                            <input id="hora_inicio" name="hora_inicio" type="time" value="{{ hora_inicio }}">
+                        </div>
+                        <div class="usuario-form-field">
+                            <label for="hora_fin">Hasta</label>
+                            <input id="hora_fin" name="hora_fin" type="time" value="{{ hora_fin }}">
+                        </div>
+                    </div>
+                    <small>Se permiten rangos que crucen la medianoche; el día seleccionado indica cuándo comienza el rango.</small>
+                </fieldset>
                 <div class="usuario-form-field usuario-field-full sla-active-field">
                     <label for="activo"><input id="activo" type="checkbox" name="activo" {% if activo %}checked{% endif %}> SLA activo</label>
                     <small>Los SLA inactivos no se asignan a tickets nuevos.</small>
@@ -105,6 +151,51 @@
         } catch (error) {
             grupo.innerHTML = '<option value="">Error al cargar grupos</option>';
         }
+    });
+
+    const porcentajeVerde = document.getElementById("porcentaje_verde");
+    const porcentajeAmarillo = document.getElementById("porcentaje_amarillo");
+    const vistaPrevia = document.querySelector(".sla-preview");
+    const barraRoja = vistaPrevia.querySelector(".sla-preview-rojo");
+    const barraAmarilla = vistaPrevia.querySelector(".sla-preview-amarillo");
+    const barraVerde = vistaPrevia.querySelector(".sla-preview-verde");
+    const resumenUmbrales = vistaPrevia.querySelector(".sla-preview-summary");
+
+    const actualizarVistaPrevia = () => {
+        const verde = Number(porcentajeVerde.value);
+        const amarillo = Number(porcentajeAmarillo.value);
+        const valido = Number.isInteger(verde)
+            && Number.isInteger(amarillo)
+            && amarillo >= 1
+            && amarillo < verde
+            && verde <= 100;
+
+        vistaPrevia.classList.toggle("is-invalid", !valido);
+        if (!valido) {
+            resumenUmbrales.textContent =
+                "El umbral amarillo debe ser menor que el verde y ambos deben estar entre 1% y 100%.";
+            barraRoja.style.width = "0%";
+            barraAmarilla.style.width = "0%";
+            barraVerde.style.width = "0%";
+            return;
+        }
+
+        barraRoja.style.width = `${amarillo}%`;
+        barraAmarilla.style.width = `${verde - amarillo}%`;
+        barraVerde.style.width = `${100 - verde}%`;
+        resumenUmbrales.textContent =
+            `Verde: ≥${verde}% · Amarillo: ${amarillo}–${verde - 1}% · Rojo: <${amarillo}%`;
+    };
+
+    porcentajeVerde.addEventListener("input", actualizarVistaPrevia);
+    porcentajeAmarillo.addEventListener("input", actualizarVistaPrevia);
+    actualizarVistaPrevia();
+
+    const es24x7 = document.getElementById("es_24x7");
+    const camposHorario = document.getElementById("sla_schedule_fields");
+    es24x7.addEventListener("change", () => {
+        camposHorario.disabled = es24x7.checked;
+        camposHorario.setAttribute("aria-disabled", String(es24x7.checked));
     });
 })();
 </script>

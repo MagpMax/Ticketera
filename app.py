@@ -166,16 +166,41 @@ with app.app_context():
                     "IdTipoTicket" INTEGER NOT NULL REFERENCES "TiposTicket" ("IdTipoTicket"),
                     "TipoSla" VARCHAR(10) NOT NULL,
                     "TiempoRespuestaMinutos" INTEGER NOT NULL,
+                    "PorcentajeVerde" INTEGER NOT NULL DEFAULT 70,
+                    "PorcentajeAmarillo" INTEGER NOT NULL DEFAULT 30,
+                    "Es24x7" BOOLEAN NOT NULL DEFAULT 0,
+                    "DiasHabilitados" VARCHAR(50) NOT NULL DEFAULT '0,1,2,3,4',
+                    "HoraInicio" VARCHAR(5) NOT NULL DEFAULT '09:00',
+                    "HoraFin" VARCHAR(5) NOT NULL DEFAULT '18:00',
                     "Activo" BOOLEAN NOT NULL DEFAULT 1,
                     CONSTRAINT uq_sla_empresa_grupo_tipo UNIQUE ("IdEmpresa", "IdGrupo", "IdTipoTicket"),
                     CONSTRAINT ck_sla_tipo_valido CHECK ("TipoSla" IN ('ALTO', 'MEDIO', 'BAJO')),
                     CONSTRAINT ck_sla_tiempo_positivo CHECK ("TiempoRespuestaMinutos" > 0)
                 )
             ''')
+            porcentaje_verde = (
+                '"PorcentajeVerde"'
+                if "PorcentajeVerde" in sla_columns else "70"
+            )
+            porcentaje_amarillo = (
+                '"PorcentajeAmarillo"'
+                if "PorcentajeAmarillo" in sla_columns else "30"
+            )
+            es_24x7 = '"Es24x7"' if "Es24x7" in sla_columns else "0"
+            dias_habilitados = (
+                '"DiasHabilitados"'
+                if "DiasHabilitados" in sla_columns else "'0,1,2,3,4'"
+            )
+            hora_inicio = (
+                '"HoraInicio"' if "HoraInicio" in sla_columns else "'09:00'"
+            )
+            hora_fin = (
+                '"HoraFin"' if "HoraFin" in sla_columns else "'18:00'"
+            )
             if "IdTipoTicket" in sla_columns:
-                filas_sla = cursor.execute('''SELECT "IdSlaConfig", "IdEmpresa", "IdGrupo", "IdTipoTicket", "TipoSla", "TiempoRespuestaMinutos", "Activo" FROM "SlaConfig"''').fetchall()
+                filas_sla = cursor.execute(f'''SELECT "IdSlaConfig", "IdEmpresa", "IdGrupo", "IdTipoTicket", "TipoSla", "TiempoRespuestaMinutos", "Activo", {porcentaje_verde}, {porcentaje_amarillo}, {es_24x7}, {dias_habilitados}, {hora_inicio}, {hora_fin} FROM "SlaConfig"''').fetchall()
             else:
-                filas_sla = cursor.execute('''SELECT "IdSlaConfig", "IdEmpresa", "IdGrupo", ?, "TipoSla", "TiempoRespuestaMinutos", "Activo" FROM "SlaConfig"''',
+                filas_sla = cursor.execute(f'''SELECT "IdSlaConfig", "IdEmpresa", "IdGrupo", ?, "TipoSla", "TiempoRespuestaMinutos", "Activo", {porcentaje_verde}, {porcentaje_amarillo}, {es_24x7}, {dias_habilitados}, {hora_inicio}, {hora_fin} FROM "SlaConfig"''',
                     (tipo_predeterminado.IdTipoTicket,)).fetchall()
             prioridad_sla = {"ALTO": 0, "MEDIO": 1, "BAJO": 2}
             configuraciones_por_clave = {}
@@ -203,8 +228,8 @@ with app.app_context():
                     WHERE "IdSlaConfig" = ?''',
                     (perdedora[4], perdedora[5], id_ganador, id_perdedor))
             cursor.executemany('''INSERT INTO "SlaConfig_new"
-                ("IdSlaConfig", "IdEmpresa", "IdGrupo", "IdTipoTicket", "TipoSla", "TiempoRespuestaMinutos", "Activo")
-                VALUES (?, ?, ?, ?, ?, ?, ?)''', list(configuraciones_por_clave.values()))
+                ("IdSlaConfig", "IdEmpresa", "IdGrupo", "IdTipoTicket", "TipoSla", "TiempoRespuestaMinutos", "Activo", "PorcentajeVerde", "PorcentajeAmarillo", "Es24x7", "DiasHabilitados", "HoraInicio", "HoraFin")
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''', list(configuraciones_por_clave.values()))
             cursor.execute('DROP TABLE "SlaConfig"')
             cursor.execute('ALTER TABLE "SlaConfig_new" RENAME TO "SlaConfig"')
             raw_connection.commit()
@@ -213,6 +238,42 @@ with app.app_context():
             raise
         finally:
             raw_connection.close()
+
+    columnas_sla = {
+        columna["name"]
+        for columna in inspect(db.engine).get_columns("SlaConfig")
+    }
+    if "PorcentajeVerde" not in columnas_sla:
+        db.session.execute(text(
+            'ALTER TABLE "SlaConfig" ADD COLUMN "PorcentajeVerde" '
+            'INTEGER NOT NULL DEFAULT 70'
+        ))
+    if "PorcentajeAmarillo" not in columnas_sla:
+        db.session.execute(text(
+            'ALTER TABLE "SlaConfig" ADD COLUMN "PorcentajeAmarillo" '
+            'INTEGER NOT NULL DEFAULT 30'
+        ))
+    if "Es24x7" not in columnas_sla:
+        db.session.execute(text(
+            'ALTER TABLE "SlaConfig" ADD COLUMN "Es24x7" '
+            'BOOLEAN NOT NULL DEFAULT 0'
+        ))
+    if "DiasHabilitados" not in columnas_sla:
+        db.session.execute(text(
+            'ALTER TABLE "SlaConfig" ADD COLUMN "DiasHabilitados" '
+            'VARCHAR(50) NOT NULL DEFAULT \'0,1,2,3,4\''
+        ))
+    if "HoraInicio" not in columnas_sla:
+        db.session.execute(text(
+            'ALTER TABLE "SlaConfig" ADD COLUMN "HoraInicio" '
+            'VARCHAR(5) NOT NULL DEFAULT \'09:00\''
+        ))
+    if "HoraFin" not in columnas_sla:
+        db.session.execute(text(
+            'ALTER TABLE "SlaConfig" ADD COLUMN "HoraFin" '
+            'VARCHAR(5) NOT NULL DEFAULT \'18:00\''
+        ))
+    db.session.commit()
 
 
 if __name__ == "__main__":

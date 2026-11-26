@@ -24,7 +24,7 @@ from flask_login import (
 )
 from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import contains_eager
+from sqlalchemy.orm import contains_eager, joinedload
 from openpyxl import Workbook
 from openpyxl.styles import Font
 
@@ -66,6 +66,88 @@ ORDENES_TICKET = {
     "estado": Ticket.Estado,
     "total_hh": Ticket.TotalHH
 }
+
+
+def _datos_horario_sla(sla):
+    dias = {
+        int(dia)
+        for dia in (sla.DiasHabilitados or "").split(",")
+        if dia.isdigit() and 0 <= int(dia) <= 6
+    }
+    hora_inicio = datetime.strptime(sla.HoraInicio, "%H:%M").time()
+    hora_fin = datetime.strptime(sla.HoraFin, "%H:%M").time()
+    return dias, hora_inicio, hora_fin
+
+
+def esta_en_horario_sla(dt, sla):
+    if sla.Es24x7:
+        return True
+
+    dias, hora_inicio, hora_fin = _datos_horario_sla(sla)
+    if hora_inicio == hora_fin:
+        return False
+
+    dia_actual = dt.weekday()
+    hora_actual = dt.time()
+    if hora_inicio < hora_fin:
+        return (
+            dia_actual in dias
+            and hora_inicio <= hora_actual < hora_fin
+        )
+
+    # En rangos nocturnos, el día seleccionado es el que inicia la franja.
+    dia_anterior = (dia_actual - 1) % 7
+    return (
+        (dia_actual in dias and hora_actual >= hora_inicio)
+        or (dia_anterior in dias and hora_actual < hora_fin)
+    )
+
+
+def _segundos_efectivos_sla(inicio, fin, sla):
+    if fin <= inicio:
+        return 0
+    if sla.Es24x7:
+        return (fin - inicio).total_seconds()
+
+    dias, hora_inicio, hora_fin = _datos_horario_sla(sla)
+    cruza_medianoche = hora_inicio > hora_fin
+    # Revisa desde ayer para contar la parte nocturna iniciada el día anterior.
+    dia = inicio.date() - (
+        timedelta(days=1) if cruza_medianoche else timedelta()
+    )
+    segundos_efectivos = 0
+    while dia <= fin.date():
+        if dia.weekday() in dias:
+            inicio_ventana = datetime.combine(dia, hora_inicio)
+            fin_ventana = datetime.combine(
+                dia + timedelta(days=1 if cruza_medianoche else 0),
+                hora_fin
+            )
+            tramo_inicio = max(inicio, inicio_ventana)
+            tramo_fin = min(fin, fin_ventana)
+            if tramo_fin > tramo_inicio:
+                segundos_efectivos += (
+                    tramo_fin - tramo_inicio
+                ).total_seconds()
+        dia += timedelta(days=1)
+    return segundos_efectivos
+
+
+def _segundos_restantes_sla(ticket, ahora):
+    sla = ticket.sla_config
+    if (
+        sla is None
+        or ticket.FechaEnProgreso is None
+        or sla.TiempoRespuestaMinutos <= 0
+    ):
+        return None
+
+    segundos_transcurridos = _segundos_efectivos_sla(
+        ticket.FechaEnProgreso,
+        ahora,
+        sla
+    )
+    return sla.TiempoRespuestaMinutos * 60 - segundos_transcurridos
 
 
 def _aplicar_orden_tickets(consulta, clave, direccion):
@@ -535,6 +617,8 @@ def listar_tickets():
     if not errores:
         pagina = request.args.get("page", 1, type=int) or 1
         pagina = max(pagina, 1)
+        # Incluye la configuración y los umbrales SLA de los tickets listados.
+        consulta = consulta.options(joinedload(Ticket.sla_config))
         consulta, orden_actual, direccion_actual = _aplicar_orden_tickets(
             consulta,
             request.args.get("sort", "").strip(),
@@ -582,6 +666,20 @@ def listar_tickets():
         formato="xlsx",
         **filtros_enlace
     )
+    ahora_sla = datetime.now()
+    datos_sla_por_ticket = {}
+    for ticket in paginacion.items if paginacion else []:
+        sla = ticket.sla_config
+        datos_sla_por_ticket[ticket.IdTicket] = {
+            "segundos_restantes": (
+                _segundos_restantes_sla(ticket, ahora_sla)
+                if ticket.Estado == "En Progreso" else None
+            ),
+            "sla_en_horario": (
+                esta_en_horario_sla(ahora_sla, sla)
+                if sla is not None else False
+            )
+        }
 
     return render_template(
         "tickets/listar_tickets.html",
@@ -599,7 +697,11 @@ def listar_tickets():
         empresas=empresas,
         usuarios=usuarios,
         estados=ESTADOS_VALIDOS,
-        tipos_ticket=_obtener_tipos_ticket()
+        tipos_ticket=_obtener_tipos_ticket(),
+        # Proporciona una referencia del servidor para compensar el reloj del navegador.
+        server_now_epoch_ms=int(ahora_sla.timestamp() * 1000),
+        server_now_local=ahora_sla.isoformat(timespec="milliseconds"),
+        datos_sla_por_ticket=datos_sla_por_ticket
     ), 400 if errores else 200
 
 
@@ -672,6 +774,7 @@ def actualizar_estado_ticket(ticket_id):
     fecha_cambio = datetime.now() if estado_cambiado else None
     ticket.Estado = estado
     if estado_cambiado and estado == "En Progreso":
+        # Reinicia la fecha de inicio del plazo al entrar en "En Progreso".
         ticket.FechaEnProgreso = fecha_cambio
         ticket.AvisoSlaEnviado = False
     ticket.FechaCierre = (
@@ -1082,6 +1185,7 @@ def guardar_ticket(ticket_id=None):
         )
         ticket.AvisoSlaEnviado = False
     elif estado_cambiado and valores["estado"] == "En Progreso":
+        # Reinicia la fecha de inicio del plazo al entrar en "En Progreso".
         ticket.FechaEnProgreso = fecha_cambio
         ticket.AvisoSlaEnviado = False
 

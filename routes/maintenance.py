@@ -1,4 +1,5 @@
 from functools import wraps
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 import bcrypt
@@ -19,7 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from models import db
 from models.company import Empresa
 from models.role import Perfil
-from models.sla import SlaConfig, TIPOS_SLA, TIPOS_SLA_VALIDOS
+from models.sla import DIAS_SEMANA, SlaConfig, TIPOS_SLA, TIPOS_SLA_VALIDOS
 from models.ticket import Ticket
 from models.tipo_ticket import TipoTicket
 from models.user import User
@@ -31,6 +32,40 @@ maintenance_bp = Blueprint(
     __name__,
     url_prefix="/mantenimientos"
 )
+
+def _dias_sla_desde_texto(dias_texto):
+    return sorted({
+        int(dia)
+        for dia in (dias_texto or "").split(",")
+        if dia.isdigit() and 0 <= int(dia) <= 6
+    })
+
+
+def _resumen_horario_sla(configuracion):
+    if configuracion.Es24x7:
+        return "24×7"
+
+    dias = _dias_sla_desde_texto(configuracion.DiasHabilitados)
+    if dias == [0, 1, 2, 3, 4]:
+        resumen_dias = "Lun–Vie"
+    elif dias == list(range(7)):
+        resumen_dias = "Todos los días"
+    else:
+        nombres_dias = dict(DIAS_SEMANA)
+        resumen_dias = ", ".join(nombres_dias[dia] for dia in dias) or "Sin días"
+    return (
+        f"{resumen_dias} · {configuracion.HoraInicio}–{configuracion.HoraFin}"
+    )
+
+
+def _hora_sla_valida(valor):
+    try:
+        return (
+            len(valor) == 5
+            and datetime.strptime(valor, "%H:%M").strftime("%H:%M") == valor
+        )
+    except ValueError:
+        return False
 
 
 def admin_required(view):
@@ -191,7 +226,7 @@ def editar_usuario(user_id=None):
                 errores=errores
             ), 400
 
-        # Do not let an administrator remove the last administrator account.
+        # Evitar que un administrador elimine la última cuenta de administrador.
         if (
             user_id is not None
             and user.EsAdministrador
@@ -397,7 +432,11 @@ def slas():
     return render_template(
         "mantenimientos/slas.html",
         configuraciones=configuraciones,
-        etiquetas_sla=dict(TIPOS_SLA)
+        etiquetas_sla=dict(TIPOS_SLA),
+        resumenes_horario={
+            configuracion.IdSlaConfig: _resumen_horario_sla(configuracion)
+            for configuracion in configuraciones
+        }
     )
 
 
@@ -423,6 +462,20 @@ def editar_sla(sla_id=None):
         str(Decimal(configuracion.TiempoRespuestaMinutos) / Decimal(60))
         if configuracion.TiempoRespuestaMinutos else ""
     )
+    porcentaje_verde = str(
+        configuracion.PorcentajeVerde
+        if configuracion.PorcentajeVerde is not None else 70
+    )
+    porcentaje_amarillo = str(
+        configuracion.PorcentajeAmarillo
+        if configuracion.PorcentajeAmarillo is not None else 30
+    )
+    es_24x7 = bool(configuracion.Es24x7)
+    dias_habilitados = _dias_sla_desde_texto(
+        configuracion.DiasHabilitados or "0,1,2,3,4"
+    )
+    hora_inicio = configuracion.HoraInicio or "09:00"
+    hora_fin = configuracion.HoraFin or "18:00"
     errores = []
 
     if request.method == "POST":
@@ -432,6 +485,11 @@ def editar_sla(sla_id=None):
         tipo_sla = request.form.get("tipo_sla", "").strip().upper()
         horas = request.form.get("horas", "").strip().replace(",", ".")
         activo = request.form.get("activo") == "on"
+        porcentaje_verde = request.form.get("porcentaje_verde", "").strip()
+        porcentaje_amarillo = request.form.get(
+            "porcentaje_amarillo", ""
+        ).strip()
+        es_24x7 = request.form.get("es_24x7") == "on"
 
         empresa = db.session.get(Empresa, int(empresa_id)) if empresa_id.isdigit() else None
         grupo = db.session.get(GrupoTrabajo, int(grupo_id)) if grupo_id.isdigit() else None
@@ -458,12 +516,57 @@ def editar_sla(sla_id=None):
         except (InvalidOperation, ValueError):
             errores.append("Ingresa un tiempo de respuesta válido en horas.")
 
+        try:
+            porcentaje_verde_entero = int(porcentaje_verde)
+            porcentaje_amarillo_entero = int(porcentaje_amarillo)
+            if not (
+                1 <= porcentaje_amarillo_entero
+                < porcentaje_verde_entero <= 100
+            ):
+                raise ValueError
+        except ValueError:
+            mensaje_umbral = (
+                "El umbral amarillo debe ser menor que el umbral verde "
+                "y ambos deben estar entre 1% y 100%."
+            )
+            errores.append(mensaje_umbral)
+            flash(mensaje_umbral, "error")
+
+        if es_24x7:
+            dias_habilitados = _dias_sla_desde_texto(
+                configuracion.DiasHabilitados or "0,1,2,3,4"
+            )
+            hora_inicio = configuracion.HoraInicio or "09:00"
+            hora_fin = configuracion.HoraFin or "18:00"
+        else:
+            dias_recibidos = request.form.getlist("dias_habilitados")
+            dias_invalidos = [
+                dia for dia in dias_recibidos
+                if dia not in {str(numero) for numero, _ in DIAS_SEMANA}
+            ]
+            if dias_invalidos:
+                errores.append("Selecciona días de la semana válidos.")
+            dias_habilitados = sorted({
+                int(dia) for dia in dias_recibidos if dia.isdigit()
+                and 0 <= int(dia) <= 6
+            })
+            if not dias_habilitados:
+                errores.append("Selecciona al menos un día habilitado.")
+
+            hora_inicio = request.form.get("hora_inicio", "").strip()
+            hora_fin = request.form.get("hora_fin", "").strip()
+            if not _hora_sla_valida(hora_inicio) or not _hora_sla_valida(hora_fin):
+                errores.append("Ingresa las horas en formato HH:MM.")
+            elif hora_inicio == hora_fin:
+                errores.append("La hora de inicio y la hora de fin no pueden ser iguales.")
+
         if (
             empresa is not None
             and grupo is not None
             and grupo in empresa.grupos
             and tipo_ticket is not None
             and tipo_sla in TIPOS_SLA_VALIDOS
+            and not errores
         ):
             duplicado = SlaConfig.query.filter_by(
                 IdEmpresa=empresa.IdEmpresa,
@@ -492,6 +595,11 @@ def editar_sla(sla_id=None):
                 tipos_ticket=TipoTicket.query.order_by(TipoTicket.NombreTipo).all(),
                 empresa_id=empresa_id, grupo_id=grupo_id, tipo_ticket_id=tipo_ticket_id, tipo_sla=tipo_sla,
                 horas=horas, activo=activo, tipos_sla=TIPOS_SLA,
+                porcentaje_verde=porcentaje_verde,
+                porcentaje_amarillo=porcentaje_amarillo,
+                es_24x7=es_24x7, dias_habilitados=dias_habilitados,
+                hora_inicio=hora_inicio, hora_fin=hora_fin,
+                dias_semana=DIAS_SEMANA,
                 errores=errores
             ), 400
 
@@ -500,6 +608,14 @@ def editar_sla(sla_id=None):
         configuracion.IdTipoTicket = tipo_ticket.IdTipoTicket
         configuracion.TipoSla = tipo_sla
         configuracion.TiempoRespuestaMinutos = minutos
+        configuracion.PorcentajeVerde = porcentaje_verde_entero
+        configuracion.PorcentajeAmarillo = porcentaje_amarillo_entero
+        configuracion.Es24x7 = es_24x7
+        configuracion.DiasHabilitados = ",".join(
+            str(dia) for dia in dias_habilitados
+        )
+        configuracion.HoraInicio = hora_inicio
+        configuracion.HoraFin = hora_fin
         configuracion.Activo = activo
         db.session.add(configuracion)
         try:
@@ -521,7 +637,13 @@ def editar_sla(sla_id=None):
         tipos_ticket=TipoTicket.query.order_by(TipoTicket.NombreTipo).all(),
         grupos=empresa.grupos if empresa else [],
         empresa_id=empresa_id, grupo_id=grupo_id, tipo_ticket_id=tipo_ticket_id, tipo_sla=tipo_sla,
-        horas=horas, activo=activo, tipos_sla=TIPOS_SLA, errores=errores
+        horas=horas, activo=activo, tipos_sla=TIPOS_SLA,
+        porcentaje_verde=porcentaje_verde,
+        porcentaje_amarillo=porcentaje_amarillo,
+        es_24x7=es_24x7, dias_habilitados=dias_habilitados,
+        hora_inicio=hora_inicio, hora_fin=hora_fin,
+        dias_semana=DIAS_SEMANA,
+        errores=errores
     )
 
 

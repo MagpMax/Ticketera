@@ -41,7 +41,7 @@
         </div>
         <div class="usuarios-table-wrapper">
             <table class="usuarios-table">
-                <thead><tr><th>Empresa</th><th>Grupo de trabajo</th><th>Tipo de ticket</th><th>Nivel</th><th>Respuesta</th><th>Estado</th><th class="text-center">Acción</th></tr></thead>
+                <thead><tr><th>Empresa</th><th>Grupo de trabajo</th><th>Tipo de ticket</th><th>Nivel</th><th>Respuesta</th><th>Umbrales</th><th>Horario</th><th>Estado</th><th class="text-center">Acción</th></tr></thead>
                 <tbody>
                     {% for sla in configuraciones %}
                     <tr>
@@ -50,6 +50,8 @@
                         <td>{{ sla.tipo_ticket.NombreTipo }}</td>
                         <td>{{ etiquetas_sla[sla.TipoSla] }}</td>
                         <td>{{ (sla.TiempoRespuestaMinutos // 60) }} h{% if sla.TiempoRespuestaMinutos % 60 %} {{ sla.TiempoRespuestaMinutos % 60 }} min{% endif %}</td>
+                        <td><span class="sla-thresholds">V: ≥{{ sla.PorcentajeVerde }}% · A: {{ sla.PorcentajeAmarillo }}–{{ sla.PorcentajeVerde - 1 }}% · R: &lt;{{ sla.PorcentajeAmarillo }}%</span></td>
+                        <td><span class="sla-schedule-summary">{{ resumenes_horario[sla.IdSlaConfig] }}</span></td>
                         <td>{{ 'Activo' if sla.Activo else 'Inactivo' }}</td>
                         <td class="text-center"><div class="usuarios-row-actions">
                             <a class="usuario-edit-btn" href="{{ url_for('maintenance.editar_sla', sla_id=sla.IdSlaConfig) }}"><span>✎</span> Editar</a>
@@ -59,7 +61,7 @@
                         </div></td>
                     </tr>
                     {% else %}
-                    <tr><td colspan="7" class="usuarios-empty"><strong>No hay SLA configurados</strong><p>Crea una configuración para comenzar a asociar SLA a nuevos tickets.</p></td></tr>
+                    <tr><td colspan="9" class="usuarios-empty"><strong>No hay SLA configurados</strong><p>Crea una configuración para comenzar a asociar SLA a nuevos tickets.</p></td></tr>
                     {% endfor %}
                 </tbody>
             </table>
