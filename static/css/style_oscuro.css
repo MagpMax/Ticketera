@@ -5295,6 +5295,88 @@ input[type="checkbox"] {
     font-weight: 500;
 }
 
+.modal-cierre-ticket {
+    width: min(520px, calc(100% - 32px));
+    max-width: 520px;
+    padding: 0;
+    border: 1px solid #465267;
+    border-radius: 12px;
+    background: #1b2637;
+    color: #f3f6fc;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, .4);
+}
+
+.modal-cierre-ticket::backdrop {
+    background: rgba(5, 10, 18, .72);
+}
+
+.modal-cierre-contenido {
+    padding: 24px;
+}
+
+.modal-cierre-contenido h2 {
+    margin: 0 0 8px;
+    color: #f3f6fc;
+    font-size: 19px;
+}
+
+.modal-cierre-contenido > p {
+    margin: 0 0 18px;
+    color: #aab7ca;
+    font-size: 12px;
+}
+
+.modal-cierre-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 14px;
+}
+
+.modal-cierre-campo[hidden] {
+    display: none;
+}
+
+.modal-cierre-campo label {
+    color: #dce5f2;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.modal-cierre-campo input,
+.modal-cierre-campo textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 11px;
+    border: 1px solid #465267;
+    border-radius: 7px;
+    background: #151e2c;
+    color: #f3f6fc;
+    font: inherit;
+}
+
+.modal-cierre-campo textarea {
+    min-height: 110px;
+    resize: vertical;
+}
+
+.modal-cierre-campo small {
+    color: #8999af;
+    font-size: 10px;
+}
+
+.modal-cierre-campo .required {
+    color: #ff8297;
+}
+
+.modal-cierre-acciones {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 20px;
+}
+
 .ticket-form-footer {
     display: flex;
     align-items: center;
@@ -5513,6 +5595,14 @@ input[type="checkbox"] {
 
     .ticket-field.full-width {
         grid-column: auto;
+    }
+
+    .modal-cierre-contenido {
+        padding: 18px;
+    }
+
+    .modal-cierre-acciones > button {
+        flex: 1 1 140px;
     }
 
     .ticket-form-actions {
@@ -5741,35 +5831,55 @@ input[type="checkbox"] {
     font-weight: 700;
 }
 
-.sla-days-grid {
+.sla-weekday-ranges {
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
 }
 
-.sla-day-option {
+.sla-range-card {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #465267;
+    border-radius: 8px;
+    background: rgba(21, 30, 44, .45);
+}
+
+.sla-checkbox-option {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 5px;
-    border: 1px solid #465267;
-    border-radius: 6px;
-    background: #192333;
+    gap: 8px;
+    min-height: 28px;
+    margin: 0;
     color: #cbd7e8;
-    font-size: 10px;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
 }
 
-.sla-day-option input {
-    accent-color: var(--blue);
+.sla-checkbox-option input[type="checkbox"],
+.sla-24x7-field input[type="checkbox"] {
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    min-height: 16px;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--blue-light);
 }
 
 .sla-hours-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
-    margin-top: 12px;
+    min-width: 0;
+    margin: 8px 0 0;
+    padding: 0;
+    border: 0;
+}
+
+.sla-hours-grid:disabled {
+    opacity: .48;
 }
 
 .sla-hours-grid .usuario-form-field {
@@ -5849,7 +5959,7 @@ input[type="checkbox"] {
         white-space: normal;
     }
 
-    .sla-days-grid {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+    .sla-weekday-ranges {
+        grid-template-columns: minmax(0, 1fr);
     }
 }

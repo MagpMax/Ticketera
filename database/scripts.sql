@@ -67,3 +67,29 @@ CREATE TABLE "Tickets" (
 	FOREIGN KEY("UsuarioCreacion") REFERENCES "Usuarios" ("IdUsuario"),
 	FOREIGN KEY("IdTipoTicket") REFERENCES "TiposTicket" ("IdTipoTicket")
 );
+
+CREATE TABLE "SlaConfig" (
+	"IdSlaConfig" INTEGER NOT NULL,
+	"IdEmpresa" INTEGER NOT NULL,
+	"IdGrupo" INTEGER NOT NULL,
+	"IdTipoTicket" INTEGER NOT NULL,
+	"TipoSla" VARCHAR(10) NOT NULL,
+	"TiempoRespuestaMinutos" INTEGER NOT NULL,
+	"PorcentajeVerde" INTEGER NOT NULL DEFAULT 70,
+	"PorcentajeAmarillo" INTEGER NOT NULL DEFAULT 30,
+	"Es24x7" BOOLEAN NOT NULL DEFAULT 0,
+	"LunesJuevesActivo" BOOLEAN NOT NULL DEFAULT 0,
+	"LunesJuevesHoraInicio" VARCHAR(5) NOT NULL DEFAULT '09:00',
+	"LunesJuevesHoraFin" VARCHAR(5) NOT NULL DEFAULT '18:00',
+	"ViernesActivo" BOOLEAN NOT NULL DEFAULT 0,
+	"ViernesHoraInicio" VARCHAR(5) NOT NULL DEFAULT '09:00',
+	"ViernesHoraFin" VARCHAR(5) NOT NULL DEFAULT '18:00',
+	"Activo" BOOLEAN NOT NULL DEFAULT 1,
+	PRIMARY KEY ("IdSlaConfig"),
+	UNIQUE ("IdEmpresa", "IdGrupo", "IdTipoTicket"),
+	CHECK ("TipoSla" IN ('ALTO', 'MEDIO', 'BAJO')),
+	CHECK ("TiempoRespuestaMinutos" > 0),
+	FOREIGN KEY("IdEmpresa") REFERENCES "Empresas" ("IdEmpresa"),
+	FOREIGN KEY("IdGrupo") REFERENCES "GruposTrabajo" ("IdGrupo"),
+	FOREIGN KEY("IdTipoTicket") REFERENCES "TiposTicket" ("IdTipoTicket")
+);

@@ -4,6 +4,7 @@ from sqlalchemy import inspect, text
 
 from auth.routes import auth_bp
 from config import Config
+from database.sla_migration import migrar_horario_sla_legacy
 from models import db
 from models.company import Empresa
 from models.role import Perfil
@@ -274,6 +275,9 @@ with app.app_context():
             'VARCHAR(5) NOT NULL DEFAULT \'18:00\''
         ))
     db.session.commit()
+
+    with db.engine.begin() as connection:
+        migrar_horario_sla_legacy(connection)
 
 
 if __name__ == "__main__":

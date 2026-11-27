@@ -39,12 +39,6 @@
     };
 
     const analizarHorario = (contador) => {
-        const dias = new Set(
-            String(contador.dataset.diasHabilitados || "")
-                .split(",")
-                .filter(dia => /^[0-6]$/.test(dia))
-                .map(Number)
-        );
         const minutosDelDia = (valor) => {
             const coincidencia = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(valor || "");
             return coincidencia
@@ -52,19 +46,40 @@
                 : NaN;
         };
         const es24x7 = contador.dataset.es24x7 === "true";
-        const horaInicio = minutosDelDia(contador.dataset.horaInicio);
-        const horaFin = minutosDelDia(contador.dataset.horaFin);
+        const rangos = [];
+        if (contador.dataset.lunesJuevesActivo === "true") {
+            rangos.push({
+                dias: new Set([0, 1, 2, 3]),
+                horaInicio: minutosDelDia(
+                    contador.dataset.lunesJuevesHoraInicio
+                ),
+                horaFin: minutosDelDia(
+                    contador.dataset.lunesJuevesHoraFin
+                )
+            });
+        }
+        if (contador.dataset.viernesActivo === "true") {
+            rangos.push({
+                dias: new Set([4]),
+                horaInicio: minutosDelDia(
+                    contador.dataset.viernesHoraInicio
+                ),
+                horaFin: minutosDelDia(
+                    contador.dataset.viernesHoraFin
+                )
+            });
+        }
 
         return {
             es24x7,
-            dias,
-            horaInicio,
-            horaFin,
+            rangos,
             valido: es24x7 || (
-                dias.size > 0
-                && Number.isFinite(horaInicio)
-                && Number.isFinite(horaFin)
-                && horaInicio !== horaFin
+                rangos.length > 0
+                && rangos.every(rango => (
+                    Number.isFinite(rango.horaInicio)
+                    && Number.isFinite(rango.horaFin)
+                    && rango.horaInicio !== rango.horaFin
+                ))
             )
         };
     };
@@ -73,63 +88,79 @@
         new Date(fechaUtc).getUTCDay() + 6
     ) % 7;
 
-    const estaEnHorario = (fechaUtc, horario) => {
-        if (horario.es24x7) return true;
-        if (!horario.valido) return false;
-
+    const inicioDiaUtc = (fechaUtc) => {
         const fecha = new Date(fechaUtc);
-        const dia = obtenerDiaSemana(fechaUtc);
-        const minuto = fecha.getUTCHours() * 60 + fecha.getUTCMinutes();
-        if (horario.horaInicio < horario.horaFin) {
-            return (
-                horario.dias.has(dia)
-                && horario.horaInicio <= minuto
-                && minuto < horario.horaFin
-            );
-        }
-
-        const diaAnterior = (dia + 6) % 7;
-        return (
-            (horario.dias.has(dia) && minuto >= horario.horaInicio)
-            || (horario.dias.has(diaAnterior) && minuto < horario.horaFin)
+        return Date.UTC(
+            fecha.getUTCFullYear(),
+            fecha.getUTCMonth(),
+            fecha.getUTCDate()
         );
     };
 
-    // Cuenta las intersecciones entre el intervalo y las ventanas laborales.
+    const ventanasDelDia = (diaUtc, horario) => {
+        const diaSemana = obtenerDiaSemana(diaUtc);
+        return horario.rangos
+            .filter(rango => rango.dias.has(diaSemana))
+            .map(rango => {
+                const cruzaMedianoche = (
+                    rango.horaFin <= rango.horaInicio
+                );
+                const inicio = diaUtc + rango.horaInicio * 60000;
+                let fin = diaUtc
+                    + (cruzaMedianoche ? MILISEGUNDOS_DIA : 0)
+                    + rango.horaFin * 60000;
+                if (diaSemana === 4 && cruzaMedianoche) {
+                    fin = diaUtc + MILISEGUNDOS_DIA;
+                }
+                return [inicio, fin];
+            });
+    };
+
+    const ventanasEntreDias = (inicioUtc, finUtc, horario) => {
+        let diaUtc = inicioDiaUtc(inicioUtc) - MILISEGUNDOS_DIA;
+        const ultimoDiaUtc = inicioDiaUtc(finUtc);
+        const ventanas = [];
+        for (; diaUtc <= ultimoDiaUtc; diaUtc += MILISEGUNDOS_DIA) {
+            ventanas.push(...ventanasDelDia(diaUtc, horario));
+        }
+        return ventanas;
+    };
+
+    const estaEnHorario = (fechaUtc, horario) => {
+        if (horario.es24x7) return true;
+        if (!horario.valido) return false;
+        return ventanasEntreDias(fechaUtc, fechaUtc, horario)
+            .some(([inicio, fin]) => inicio <= fechaUtc && fechaUtc < fin);
+    };
+
+    // Cuenta las intersecciones sin duplicar ventanas que se solapan.
     const segundosEfectivosEntre = (inicioUtc, finUtc, horario) => {
         if (finUtc <= inicioUtc) return 0;
         if (horario.es24x7) return (finUtc - inicioUtc) / 1000;
         if (!horario.valido) return 0;
 
-        const cruzaMedianoche = horario.horaInicio > horario.horaFin;
-        const fechaInicio = new Date(inicioUtc);
-        const fechaFin = new Date(finUtc);
-        let diaUtc = Date.UTC(
-            fechaInicio.getUTCFullYear(),
-            fechaInicio.getUTCMonth(),
-            fechaInicio.getUTCDate()
-        );
-        const ultimoDiaUtc = Date.UTC(
-            fechaFin.getUTCFullYear(),
-            fechaFin.getUTCMonth(),
-            fechaFin.getUTCDate()
-        );
-        if (cruzaMedianoche) diaUtc -= MILISEGUNDOS_DIA;
+        const tramos = ventanasEntreDias(
+            inicioUtc,
+            finUtc,
+            horario
+        ).map(([inicioVentana, finVentana]) => [
+            Math.max(inicioUtc, inicioVentana),
+            Math.min(finUtc, finVentana)
+        ]).filter(([inicio, fin]) => fin > inicio);
+        tramos.sort((a, b) => a[0] - b[0]);
 
         let segundos = 0;
-        for (; diaUtc <= ultimoDiaUtc; diaUtc += MILISEGUNDOS_DIA) {
-            if (!horario.dias.has(obtenerDiaSemana(diaUtc))) continue;
-
-            const inicioVentana = diaUtc + horario.horaInicio * 60000;
-            const finVentana = diaUtc
-                + (cruzaMedianoche ? MILISEGUNDOS_DIA : 0)
-                + horario.horaFin * 60000;
-            const inicioTramo = Math.max(inicioUtc, inicioVentana);
-            const finTramo = Math.min(finUtc, finVentana);
-            if (finTramo > inicioTramo) {
-                segundos += (finTramo - inicioTramo) / 1000;
+        let finTramoAnterior = null;
+        tramos.forEach(([inicio, fin]) => {
+            const inicioSinSolapamiento = finTramoAnterior === null
+                ? inicio
+                : Math.max(inicio, finTramoAnterior);
+            if (fin > inicioSinSolapamiento) {
+                segundos += (fin - inicioSinSolapamiento) / 1000;
             }
-        }
+            finTramoAnterior = finTramoAnterior === null
+                ? fin : Math.max(finTramoAnterior, fin);
+        });
         return segundos;
     };
 
@@ -264,7 +295,7 @@
         actualizarContador(activo);
     });
 
-    // Actualiza cada segundo todos los contadores que sí están en curso.
+    // Actualiza cada segundo todos los contadores que están en curso.
     if (activos.length > 0) {
         window.setInterval(() => {
             activos.forEach(actualizarContador);

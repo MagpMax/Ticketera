@@ -85,33 +85,82 @@
                         <input id="es_24x7" name="es_24x7" type="checkbox" {% if es_24x7 %}checked{% endif %}>
                         SLA 24×7
                     </label>
-                    <small>Al activarlo, el plazo corre todos los días y a toda hora.</small>
+                    <small>El contador corre continuamente, incluidos sábados y domingos.</small>
                 </div>
                 <fieldset class="usuario-form-field usuario-field-full sla-schedule-fields" id="sla_schedule_fields" {% if es_24x7 %}disabled aria-disabled="true"{% endif %}>
-                    <legend>Días y horario laboral</legend>
-                    <div class="sla-days-grid">
-                        {% for dia, etiqueta in dias_semana %}
-                        <label class="sla-day-option">
-                            <input type="checkbox" name="dias_habilitados" value="{{ dia }}" {% if dia in dias_habilitados %}checked{% endif %}>
-                            <span>{{ etiqueta }}</span>
-                        </label>
-                        {% endfor %}
+                    <legend>Horarios semanales</legend>
+                    <div class="sla-weekday-ranges">
+                        <section class="sla-range-card">
+                            <label class="sla-checkbox-option" for="lunes_jueves_activo">
+                                <input
+                                    id="lunes_jueves_activo"
+                                    name="lunes_jueves_activo"
+                                    type="checkbox"
+                                    {% if lunes_jueves_activo %}checked{% endif %}>
+                                <span>Lunes a jueves</span>
+                            </label>
+                            <fieldset
+                                class="sla-hours-grid"
+                                id="lunes_jueves_horas"
+                                {% if not lunes_jueves_activo %}disabled aria-disabled="true"{% endif %}>
+                                <div class="usuario-form-field">
+                                    <label for="lunes_jueves_hora_inicio">Desde</label>
+                                    <input
+                                        id="lunes_jueves_hora_inicio"
+                                        name="lunes_jueves_hora_inicio"
+                                        type="time"
+                                        value="{{ lunes_jueves_hora_inicio }}"
+                                        {% if lunes_jueves_activo %}required{% endif %}>
+                                </div>
+                                <div class="usuario-form-field">
+                                    <label for="lunes_jueves_hora_fin">Hasta</label>
+                                    <input
+                                        id="lunes_jueves_hora_fin"
+                                        name="lunes_jueves_hora_fin"
+                                        type="time"
+                                        value="{{ lunes_jueves_hora_fin }}"
+                                        {% if lunes_jueves_activo %}required{% endif %}>
+                                </div>
+                            </fieldset>
+                        </section>
+                        <section class="sla-range-card">
+                            <label class="sla-checkbox-option" for="viernes_activo">
+                                <input
+                                    id="viernes_activo"
+                                    name="viernes_activo"
+                                    type="checkbox"
+                                    {% if viernes_activo %}checked{% endif %}>
+                                <span>Viernes</span>
+                            </label>
+                            <fieldset
+                                class="sla-hours-grid"
+                                id="viernes_horas"
+                                {% if not viernes_activo %}disabled aria-disabled="true"{% endif %}>
+                                <div class="usuario-form-field">
+                                    <label for="viernes_hora_inicio">Desde</label>
+                                    <input
+                                        id="viernes_hora_inicio"
+                                        name="viernes_hora_inicio"
+                                        type="time"
+                                        value="{{ viernes_hora_inicio }}"
+                                        {% if viernes_activo %}required{% endif %}>
+                                </div>
+                                <div class="usuario-form-field">
+                                    <label for="viernes_hora_fin">Hasta</label>
+                                    <input
+                                        id="viernes_hora_fin"
+                                        name="viernes_hora_fin"
+                                        type="time"
+                                        value="{{ viernes_hora_fin }}"
+                                        {% if viernes_activo %}required{% endif %}>
+                                </div>
+                            </fieldset>
+                        </section>
                     </div>
-                    <div class="sla-hours-grid">
-                        <div class="usuario-form-field">
-                            <label for="hora_inicio">Desde</label>
-                            <input id="hora_inicio" name="hora_inicio" type="time" value="{{ hora_inicio }}">
-                        </div>
-                        <div class="usuario-form-field">
-                            <label for="hora_fin">Hasta</label>
-                            <input id="hora_fin" name="hora_fin" type="time" value="{{ hora_fin }}">
-                        </div>
-                    </div>
-                    <small>Se permiten rangos que crucen la medianoche; el día seleccionado indica cuándo comienza el rango.</small>
                 </fieldset>
                 <div class="usuario-form-field usuario-field-full sla-active-field">
                     <label for="activo"><input id="activo" type="checkbox" name="activo" {% if activo %}checked{% endif %}> SLA activo</label>
-                    <small>Los SLA inactivos no se asignan a tickets nuevos.</small>
+                    <small></small>
                 </div>
             </div>
         </div>
@@ -193,10 +242,58 @@
 
     const es24x7 = document.getElementById("es_24x7");
     const camposHorario = document.getElementById("sla_schedule_fields");
-    es24x7.addEventListener("change", () => {
+    const rangosSla = [
+        {
+            checkbox: document.getElementById("lunes_jueves_activo"),
+            horas: document.getElementById("lunes_jueves_horas"),
+            desde: document.getElementById("lunes_jueves_hora_inicio"),
+            hasta: document.getElementById("lunes_jueves_hora_fin")
+        },
+        {
+            checkbox: document.getElementById("viernes_activo"),
+            horas: document.getElementById("viernes_horas"),
+            desde: document.getElementById("viernes_hora_inicio"),
+            hasta: document.getElementById("viernes_hora_fin")
+        }
+    ];
+    const validarOrdenRango = ({ checkbox, desde, hasta }) => {
+        const activo = !es24x7.checked && checkbox.checked;
+        const ordenInvalido = (
+            activo
+            && desde.value
+            && hasta.value
+            && desde.value >= hasta.value
+        );
+        hasta.setCustomValidity(
+            ordenInvalido
+                ? "La hora Hasta debe ser posterior a Desde."
+                : ""
+        );
+    };
+    const actualizarHorariosSla = () => {
         camposHorario.disabled = es24x7.checked;
         camposHorario.setAttribute("aria-disabled", String(es24x7.checked));
+        rangosSla.forEach(({ checkbox, horas, desde, hasta }) => {
+            const activo = !es24x7.checked && checkbox.checked;
+            horas.disabled = !activo;
+            horas.setAttribute("aria-disabled", String(!activo));
+            horas.querySelectorAll('input[type="time"]').forEach(campo => {
+                campo.required = activo;
+            });
+            validarOrdenRango({ checkbox, desde, hasta });
+        });
+    };
+    es24x7.addEventListener("change", actualizarHorariosSla);
+    rangosSla.forEach(({ checkbox, desde, hasta }) => {
+        checkbox.addEventListener("change", actualizarHorariosSla);
+        desde.addEventListener("input", () => {
+            validarOrdenRango({ checkbox, desde, hasta });
+        });
+        hasta.addEventListener("input", () => {
+            validarOrdenRango({ checkbox, desde, hasta });
+        });
     });
+    actualizarHorariosSla();
 })();
 </script>
 {% endblock %}

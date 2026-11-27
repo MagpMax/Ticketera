@@ -106,7 +106,9 @@ function agregarFila(valores = []) {
                 control.maxLength = campo.maxLength;
             }
         }
-        control.value = valores[indice] || "";
+        control.value = valores[indice] || (
+            campo.nombre === "estado" ? "Abierto" : ""
+        );
         control.addEventListener("input", actualizarNumerosFila);
         control.addEventListener("change", () => {
             delete control.dataset.valorPegadoInvalido;
@@ -135,10 +137,18 @@ function actualizarNumerosFila() {
     Array.from(cuerpoTabla.rows).forEach((fila, indice) => {
         const tieneDatos = Array.from(
             fila.querySelectorAll("[data-campo]")
-        ).some((control) => (
-            control.value.trim() !== ""
-            || control.dataset.valorPegadoInvalido
-        ));
+        ).some((control) => {
+            if (
+                control.dataset.campo === "estado"
+                && control.value === "Abierto"
+            ) {
+                return Boolean(control.dataset.valorPegadoInvalido);
+            }
+            return (
+                control.value.trim() !== ""
+                || control.dataset.valorPegadoInvalido
+            );
+        });
         fila.cells[0].textContent = tieneDatos ? String(indice + 1) : "";
     });
 }
@@ -209,6 +219,14 @@ function aplicarValorPegado(control, valor) {
     }
 
     const valorNormalizado = valor.trim();
+    if (!valorNormalizado) {
+        control.value = control.dataset.campo === "estado" ? "Abierto" : "";
+        delete control.dataset.valorPegadoInvalido;
+        control.removeAttribute("aria-invalid");
+        control.removeAttribute("title");
+        return;
+    }
+
     const opcion = Array.from(control.options).find(
         (elemento) => (
             elemento.value.toLowerCase() === valorNormalizado.toLowerCase()

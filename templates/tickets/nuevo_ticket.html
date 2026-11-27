@@ -70,6 +70,11 @@
                 id="observacion_reapertura"
                 name="observacion_reapertura"
                 value="{{ observacion_reapertura|default('') }}">
+            <input
+                type="hidden"
+                id="observacion_cierre"
+                name="observacion_cierre"
+                value="{{ observacion_cierre|default('') }}">
 
             <!-- FILA 1: FECHAS -->
             <div class="ticket-form-grid">
@@ -193,7 +198,7 @@
                 <div class="ticket-field">
                     <label for="total_hh">
                         Total HH
-                        <span class="required">*</span>
+                        <span class="optional"></span>
                     </label>
                     <input
                         type="number"
@@ -202,11 +207,10 @@
                         min="0"
                         max="99999999.99"
                         name="total_hh"
-                        required
                         placeholder="Ej. 2.5"
                         value="{{ valores.get('total_hh', '') }}">
                     <small>
-                        Ingrese el total de horas hombre.
+                        
                     </small>
                 </div>
             </div>
@@ -230,6 +234,7 @@
             </div>
         </form>
     </section>
+    {% include 'tickets/_modal_cierre.html' %}
 </div>
 
 
@@ -277,10 +282,80 @@ document.addEventListener("DOMContentLoaded", function () {
     const observacionReapertura = document.getElementById(
         "observacion_reapertura"
     );
+    const observacionCierre = document.getElementById("observacion_cierre");
+    const totalHh = document.getElementById("total_hh");
+    const modalCierre = document.getElementById("modalCierreTicket");
+    const campoTotalHhCierre = document.getElementById("campoTotalHhCierre");
+    const totalHhCierre = document.getElementById("totalHhCierre");
+    const resolucionCierre = document.getElementById("resolucionCierre");
+    const confirmarCierre = document.getElementById("confirmarCierre");
+    const cancelarCierre = document.getElementById("cancelarCierre");
 
     if (!fechaApertura || !fechaCierre || !estadoTicket) {
         return;
     }
+
+    let estadoPrevio = estadoTicket.value;
+    let estadoAntesDelCierre = estadoPrevio;
+    let cierreConfirmado = (
+        estadoTicket.value === "Cerrado"
+        && estadoOriginal !== "Cerrado"
+        && Boolean(observacionCierre.value.trim())
+    );
+
+    function abrirModalCierre(estadoAnterior) {
+        estadoAntesDelCierre = estadoAnterior;
+        const solicitarHoras = !totalHh.value.trim();
+        campoTotalHhCierre.hidden = !solicitarHoras;
+        totalHhCierre.value = "";
+        resolucionCierre.value = observacionCierre.value;
+        resolucionCierre.setCustomValidity("");
+        modalCierre.showModal();
+        resolucionCierre.focus();
+    }
+
+    function cancelarModalCierre() {
+        if (modalCierre.open) {
+            modalCierre.close();
+        }
+        estadoTicket.value = estadoAntesDelCierre;
+        estadoPrevio = estadoAntesDelCierre;
+        observacionCierre.value = "";
+        cierreConfirmado = false;
+        validarFechas();
+    }
+
+    confirmarCierre.addEventListener("click", function () {
+        const resolucion = resolucionCierre.value.trim();
+        if (!resolucion) {
+            resolucionCierre.setCustomValidity(
+                "La resolución es obligatoria para cerrar el ticket."
+            );
+            resolucionCierre.reportValidity();
+            return;
+        }
+        resolucionCierre.setCustomValidity("");
+
+        if (!campoTotalHhCierre.hidden) {
+            if (!totalHhCierre.value || !totalHhCierre.checkValidity()) {
+                totalHhCierre.reportValidity();
+                return;
+            }
+            totalHh.value = totalHhCierre.value;
+        }
+
+        observacionCierre.value = resolucion;
+        cierreConfirmado = true;
+        estadoPrevio = "Cerrado";
+        modalCierre.close();
+        validarFechas();
+    });
+
+    cancelarCierre.addEventListener("click", cancelarModalCierre);
+    modalCierre.addEventListener("cancel", function (event) {
+        event.preventDefault();
+        cancelarModalCierre();
+    });
 
     function validarFechas() {
         const requiereCierre = estadoTicket.value === "Cerrado";
@@ -306,10 +381,27 @@ document.addEventListener("DOMContentLoaded", function () {
     fechaApertura.addEventListener("input", validarFechas);
     fechaCierre.addEventListener("input", validarFechas);
     estadoTicket.addEventListener("change", function () {
+        const estadoNuevo = estadoTicket.value;
+        const estadoAnterior = estadoPrevio;
+        if (
+            estadoNuevo === "Cerrado"
+            && estadoAnterior !== "Cerrado"
+            && estadoOriginal !== "Cerrado"
+        ) {
+            cierreConfirmado = false;
+            observacionCierre.value = "";
+            abrirModalCierre(estadoAnterior);
+        } else {
+            if (estadoAnterior === "Cerrado" && estadoNuevo !== "Cerrado") {
+                observacionCierre.value = "";
+                cierreConfirmado = false;
+            }
+            estadoPrevio = estadoNuevo;
+        }
         if (
             modoEdicion &&
             estadoOriginal === "Cerrado" &&
-            estadoTicket.value !== "Cerrado"
+            estadoNuevo !== "Cerrado"
         ) {
             fechaCierre.value = "";
         }
@@ -317,6 +409,20 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     formularioTicket.addEventListener("submit", function (event) {
+        const esCierre = (
+            estadoTicket.value === "Cerrado"
+            && estadoOriginal !== "Cerrado"
+        );
+        if (esCierre && !observacionCierre.value.trim()) {
+            event.preventDefault();
+            abrirModalCierre(
+                estadoPrevio === "Cerrado"
+                    ? (modoEdicion ? estadoOriginal : "Abierto")
+                    : estadoPrevio
+            );
+            return;
+        }
+
         const esReapertura = (
             modoEdicion &&
             estadoOriginal === "Cerrado" &&
@@ -341,6 +447,19 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         observacionReapertura.value = observacion.trim();
     });
+
+    if (
+        estadoTicket.value === "Cerrado"
+        && estadoOriginal !== "Cerrado"
+        && !cierreConfirmado
+    ) {
+        estadoAntesDelCierre = (
+            modoEdicion && estadoOriginal
+                ? estadoOriginal
+                : "Abierto"
+        );
+        abrirModalCierre(estadoAntesDelCierre);
+    }
 
     validarFechas();
 

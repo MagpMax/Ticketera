@@ -20,7 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from models import db
 from models.company import Empresa
 from models.role import Perfil
-from models.sla import DIAS_SEMANA, SlaConfig, TIPOS_SLA, TIPOS_SLA_VALIDOS
+from models.sla import SlaConfig, TIPOS_SLA, TIPOS_SLA_VALIDOS
 from models.ticket import Ticket
 from models.tipo_ticket import TipoTicket
 from models.user import User
@@ -33,29 +33,23 @@ maintenance_bp = Blueprint(
     url_prefix="/mantenimientos"
 )
 
-def _dias_sla_desde_texto(dias_texto):
-    return sorted({
-        int(dia)
-        for dia in (dias_texto or "").split(",")
-        if dia.isdigit() and 0 <= int(dia) <= 6
-    })
-
-
 def _resumen_horario_sla(configuracion):
     if configuracion.Es24x7:
         return "24×7"
 
-    dias = _dias_sla_desde_texto(configuracion.DiasHabilitados)
-    if dias == [0, 1, 2, 3, 4]:
-        resumen_dias = "Lun–Vie"
-    elif dias == list(range(7)):
-        resumen_dias = "Todos los días"
-    else:
-        nombres_dias = dict(DIAS_SEMANA)
-        resumen_dias = ", ".join(nombres_dias[dia] for dia in dias) or "Sin días"
-    return (
-        f"{resumen_dias} · {configuracion.HoraInicio}–{configuracion.HoraFin}"
-    )
+    rangos = []
+    if configuracion.LunesJuevesActivo:
+        rangos.append(
+            "Lun–Jue "
+            f"{configuracion.LunesJuevesHoraInicio}–"
+            f"{configuracion.LunesJuevesHoraFin}"
+        )
+    if configuracion.ViernesActivo:
+        rangos.append(
+            f"Vie {configuracion.ViernesHoraInicio}–"
+            f"{configuracion.ViernesHoraFin}"
+        )
+    return " · ".join(rangos) or "Sin horario"
 
 
 def _hora_sla_valida(valor):
@@ -66,6 +60,49 @@ def _hora_sla_valida(valor):
         )
     except ValueError:
         return False
+
+
+def _validar_horario_sla(
+    es_24x7,
+    lunes_jueves_activo,
+    lunes_jueves_hora_inicio,
+    lunes_jueves_hora_fin,
+    viernes_activo,
+    viernes_hora_inicio,
+    viernes_hora_fin
+):
+    errores = []
+    if es_24x7 and (lunes_jueves_activo or viernes_activo):
+        errores.append(
+            "El SLA 24×7 no se puede combinar con rangos semanales."
+        )
+    if not es_24x7 and not (lunes_jueves_activo or viernes_activo):
+        errores.append("Selecciona 24×7, lunes a jueves o viernes.")
+
+    rangos = (
+        (
+            lunes_jueves_activo,
+            lunes_jueves_hora_inicio,
+            lunes_jueves_hora_fin,
+            "Ingresa horas válidas para el rango de lunes a jueves.",
+            "La hora Desde de lunes a jueves debe ser anterior a Hasta."
+        ),
+        (
+            viernes_activo,
+            viernes_hora_inicio,
+            viernes_hora_fin,
+            "Ingresa horas válidas para el rango del viernes.",
+            "La hora Desde del viernes debe ser anterior a Hasta."
+        )
+    )
+    for activo, inicio, fin, error_formato, error_iguales in rangos:
+        if not activo:
+            continue
+        if not _hora_sla_valida(inicio) or not _hora_sla_valida(fin):
+            errores.append(error_formato)
+        elif inicio >= fin:
+            errores.append(error_iguales)
+    return errores
 
 
 def admin_required(view):
@@ -471,11 +508,14 @@ def editar_sla(sla_id=None):
         if configuracion.PorcentajeAmarillo is not None else 30
     )
     es_24x7 = bool(configuracion.Es24x7)
-    dias_habilitados = _dias_sla_desde_texto(
-        configuracion.DiasHabilitados or "0,1,2,3,4"
+    lunes_jueves_activo = bool(configuracion.LunesJuevesActivo)
+    lunes_jueves_hora_inicio = (
+        configuracion.LunesJuevesHoraInicio or "09:00"
     )
-    hora_inicio = configuracion.HoraInicio or "09:00"
-    hora_fin = configuracion.HoraFin or "18:00"
+    lunes_jueves_hora_fin = configuracion.LunesJuevesHoraFin or "18:00"
+    viernes_activo = bool(configuracion.ViernesActivo)
+    viernes_hora_inicio = configuracion.ViernesHoraInicio or "09:00"
+    viernes_hora_fin = configuracion.ViernesHoraFin or "18:00"
     errores = []
 
     if request.method == "POST":
@@ -490,6 +530,61 @@ def editar_sla(sla_id=None):
             "porcentaje_amarillo", ""
         ).strip()
         es_24x7 = request.form.get("es_24x7") == "on"
+        lunes_jueves_seleccionado = (
+            request.form.get("lunes_jueves_activo") == "on"
+        )
+        viernes_seleccionado = request.form.get("viernes_activo") == "on"
+        lunes_jueves_activo = (
+            lunes_jueves_seleccionado and not es_24x7
+        )
+        viernes_activo = viernes_seleccionado and not es_24x7
+
+        lunes_jueves_hora_inicio = request.form.get(
+            "lunes_jueves_hora_inicio", ""
+        ).strip()
+        lunes_jueves_hora_fin = request.form.get(
+            "lunes_jueves_hora_fin", ""
+        ).strip()
+        viernes_hora_inicio = request.form.get(
+            "viernes_hora_inicio", ""
+        ).strip()
+        viernes_hora_fin = request.form.get(
+            "viernes_hora_fin", ""
+        ).strip()
+
+        errores.extend(_validar_horario_sla(
+            es_24x7,
+            lunes_jueves_seleccionado,
+            lunes_jueves_hora_inicio,
+            lunes_jueves_hora_fin,
+            viernes_seleccionado,
+            viernes_hora_inicio,
+            viernes_hora_fin
+        ))
+
+        if not lunes_jueves_activo:
+            lunes_jueves_hora_inicio = (
+                lunes_jueves_hora_inicio
+                or configuracion.LunesJuevesHoraInicio
+                or "09:00"
+            )
+            lunes_jueves_hora_fin = (
+                lunes_jueves_hora_fin
+                or configuracion.LunesJuevesHoraFin
+                or "18:00"
+            )
+
+        if not viernes_activo:
+            viernes_hora_inicio = (
+                viernes_hora_inicio
+                or configuracion.ViernesHoraInicio
+                or "09:00"
+            )
+            viernes_hora_fin = (
+                viernes_hora_fin
+                or configuracion.ViernesHoraFin
+                or "18:00"
+            )
 
         empresa = db.session.get(Empresa, int(empresa_id)) if empresa_id.isdigit() else None
         grupo = db.session.get(GrupoTrabajo, int(grupo_id)) if grupo_id.isdigit() else None
@@ -532,34 +627,6 @@ def editar_sla(sla_id=None):
             errores.append(mensaje_umbral)
             flash(mensaje_umbral, "error")
 
-        if es_24x7:
-            dias_habilitados = _dias_sla_desde_texto(
-                configuracion.DiasHabilitados or "0,1,2,3,4"
-            )
-            hora_inicio = configuracion.HoraInicio or "09:00"
-            hora_fin = configuracion.HoraFin or "18:00"
-        else:
-            dias_recibidos = request.form.getlist("dias_habilitados")
-            dias_invalidos = [
-                dia for dia in dias_recibidos
-                if dia not in {str(numero) for numero, _ in DIAS_SEMANA}
-            ]
-            if dias_invalidos:
-                errores.append("Selecciona días de la semana válidos.")
-            dias_habilitados = sorted({
-                int(dia) for dia in dias_recibidos if dia.isdigit()
-                and 0 <= int(dia) <= 6
-            })
-            if not dias_habilitados:
-                errores.append("Selecciona al menos un día habilitado.")
-
-            hora_inicio = request.form.get("hora_inicio", "").strip()
-            hora_fin = request.form.get("hora_fin", "").strip()
-            if not _hora_sla_valida(hora_inicio) or not _hora_sla_valida(hora_fin):
-                errores.append("Ingresa las horas en formato HH:MM.")
-            elif hora_inicio == hora_fin:
-                errores.append("La hora de inicio y la hora de fin no pueden ser iguales.")
-
         if (
             empresa is not None
             and grupo is not None
@@ -597,9 +664,13 @@ def editar_sla(sla_id=None):
                 horas=horas, activo=activo, tipos_sla=TIPOS_SLA,
                 porcentaje_verde=porcentaje_verde,
                 porcentaje_amarillo=porcentaje_amarillo,
-                es_24x7=es_24x7, dias_habilitados=dias_habilitados,
-                hora_inicio=hora_inicio, hora_fin=hora_fin,
-                dias_semana=DIAS_SEMANA,
+                es_24x7=es_24x7,
+                lunes_jueves_activo=lunes_jueves_activo,
+                lunes_jueves_hora_inicio=lunes_jueves_hora_inicio,
+                lunes_jueves_hora_fin=lunes_jueves_hora_fin,
+                viernes_activo=viernes_activo,
+                viernes_hora_inicio=viernes_hora_inicio,
+                viernes_hora_fin=viernes_hora_fin,
                 errores=errores
             ), 400
 
@@ -611,11 +682,12 @@ def editar_sla(sla_id=None):
         configuracion.PorcentajeVerde = porcentaje_verde_entero
         configuracion.PorcentajeAmarillo = porcentaje_amarillo_entero
         configuracion.Es24x7 = es_24x7
-        configuracion.DiasHabilitados = ",".join(
-            str(dia) for dia in dias_habilitados
-        )
-        configuracion.HoraInicio = hora_inicio
-        configuracion.HoraFin = hora_fin
+        configuracion.LunesJuevesActivo = lunes_jueves_activo
+        configuracion.LunesJuevesHoraInicio = lunes_jueves_hora_inicio
+        configuracion.LunesJuevesHoraFin = lunes_jueves_hora_fin
+        configuracion.ViernesActivo = viernes_activo
+        configuracion.ViernesHoraInicio = viernes_hora_inicio
+        configuracion.ViernesHoraFin = viernes_hora_fin
         configuracion.Activo = activo
         db.session.add(configuracion)
         try:
@@ -640,9 +712,13 @@ def editar_sla(sla_id=None):
         horas=horas, activo=activo, tipos_sla=TIPOS_SLA,
         porcentaje_verde=porcentaje_verde,
         porcentaje_amarillo=porcentaje_amarillo,
-        es_24x7=es_24x7, dias_habilitados=dias_habilitados,
-        hora_inicio=hora_inicio, hora_fin=hora_fin,
-        dias_semana=DIAS_SEMANA,
+        es_24x7=es_24x7,
+        lunes_jueves_activo=lunes_jueves_activo,
+        lunes_jueves_hora_inicio=lunes_jueves_hora_inicio,
+        lunes_jueves_hora_fin=lunes_jueves_hora_fin,
+        viernes_activo=viernes_activo,
+        viernes_hora_inicio=viernes_hora_inicio,
+        viernes_hora_fin=viernes_hora_fin,
         errores=errores
     )
 

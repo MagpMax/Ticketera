@@ -25,6 +25,7 @@ class TicketHistorialEstado(db.Model):
         nullable=True,
         default=None
     )
+    
 
     EstadoNuevo = db.Column(
         db.String(50),

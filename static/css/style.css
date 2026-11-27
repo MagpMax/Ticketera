@@ -342,3 +342,60 @@ button:focus-visible,
     padding: 10px 20px;
     cursor: pointer;
 }
+
+.sla-weekday-ranges {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.sla-range-card {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #f8fafc;
+}
+
+.sla-checkbox-option,
+.sla-24x7-field > label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+    margin: 0;
+    color: var(--text);
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.sla-checkbox-option input[type="checkbox"],
+.sla-24x7-field input[type="checkbox"] {
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    min-height: 16px;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--blue);
+}
+
+.sla-hours-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    min-width: 0;
+    margin: 8px 0 0;
+    padding: 0;
+    border: 0;
+}
+
+.sla-hours-grid:disabled {
+    opacity: .55;
+}
+
+@media (max-width: 600px) {
+    .sla-weekday-ranges {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

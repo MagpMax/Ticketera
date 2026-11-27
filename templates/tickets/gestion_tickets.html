@@ -230,7 +230,8 @@
                          {% if not current_user.EsCliente %}tabindex="0" role="link" title="Doble clic para editar el ticket"{% else %}title="Consulta de solo lectura"{% endif %}
                          data-ticket-id="{{ ticket.IdTicket }}"
                          {% if not current_user.EsCliente %}data-edit-url="{{ url_for('tickets.editar_ticket', ticket_id=ticket.IdTicket, origen='tablero') }}"{% endif %}
-                         data-estado="{{ estado }}">
+                         data-estado="{{ estado }}"
+                         data-total-hh="{{ ticket.TotalHH if ticket.TotalHH is not none else '' }}">
                     <!-- IDENTIFICACIÓN -->
                     <div class="kanban-tarjeta-top">
                         <span class="kanban-ticket-id">
@@ -291,7 +292,9 @@
                         </div>
                         <div>
                             <dt>Total HH</dt>
-                            <dd>{{ ticket.TotalHH }}</dd>
+                            <dd class="kanban-total-hh">
+                                {{ ticket.TotalHH if ticket.TotalHH is not none else 'No ingresadas' }}
+                            </dd>
                         </div>
                     </dl>
                 </article>
@@ -307,6 +310,7 @@
     </div>
 </div>
 
+{% include 'tickets/_modal_cierre.html' %}
 
 <!-- =====================================
      JAVASCRIPT KANBAN
@@ -316,6 +320,69 @@ document.addEventListener("DOMContentLoaded", () => {
     const columnas = document.querySelectorAll(".kanban-columna");
     let tarjetaArrastrada = null;
     let estadoOriginal = null;
+    const modalCierre = document.getElementById("modalCierreTicket");
+    const campoTotalHhCierre = document.getElementById("campoTotalHhCierre");
+    const totalHhCierre = document.getElementById("totalHhCierre");
+    const resolucionCierre = document.getElementById("resolucionCierre");
+    const confirmarCierre = document.getElementById("confirmarCierre");
+    const cancelarCierre = document.getElementById("cancelarCierre");
+    let resolverCierre = null;
+
+    function solicitarDatosCierre(requiereHoras) {
+        campoTotalHhCierre.hidden = !requiereHoras;
+        totalHhCierre.value = "";
+        resolucionCierre.value = "";
+        resolucionCierre.setCustomValidity("");
+        modalCierre.showModal();
+        resolucionCierre.focus();
+        return new Promise(resolve => {
+            resolverCierre = resolve;
+        });
+    }
+
+    function finalizarSolicitudCierre(datos) {
+        if (modalCierre.open) {
+            modalCierre.close();
+        }
+        if (resolverCierre) {
+            const resolver = resolverCierre;
+            resolverCierre = null;
+            resolver(datos);
+        }
+    }
+
+    confirmarCierre.addEventListener("click", () => {
+        const resolucion = resolucionCierre.value.trim();
+        if (!resolucion) {
+            resolucionCierre.setCustomValidity(
+                "La resolución es obligatoria para cerrar el ticket."
+            );
+            resolucionCierre.reportValidity();
+            return;
+        }
+        resolucionCierre.setCustomValidity("");
+        if (
+            !campoTotalHhCierre.hidden
+            && (!totalHhCierre.value || !totalHhCierre.checkValidity())
+        ) {
+            totalHhCierre.reportValidity();
+            return;
+        }
+        finalizarSolicitudCierre({
+            observacion_cierre: resolucion,
+            total_hh: campoTotalHhCierre.hidden
+                ? null
+                : totalHhCierre.value
+        });
+    });
+
+    cancelarCierre.addEventListener("click", () => {
+        finalizarSolicitudCierre(null);
+    });
+    modalCierre.addEventListener("cancel", event => {
+        event.preventDefault();
+        finalizarSolicitudCierre(null);
+    });
 
     function mostrarNotificacion(mensaje) {
         const notificacion = document.createElement("div");
@@ -410,6 +477,15 @@ document.addEventListener("DOMContentLoaded", () => {
             const contenedorNuevo = columna.querySelector(
                 ".kanban-tarjetas"
             );
+            let datosCierre = {};
+            if (nuevoEstado === "Cerrado") {
+                const totalHhActual = tarjeta.dataset.totalHh.trim();
+                const datosSolicitados = await solicitarDatosCierre(
+                    !totalHhActual
+                );
+                if (!datosSolicitados) return;
+                datosCierre = datosSolicitados;
+            }
             let observacionReapertura = "";
             if (
                 estadoAnterior === "Cerrado" &&
@@ -446,7 +522,8 @@ document.addEventListener("DOMContentLoaded", () => {
                         },
                         body: JSON.stringify({
                             estado: nuevoEstado,
-                            observacion_reapertura: observacionReapertura
+                            observacion_reapertura: observacionReapertura,
+                            ...datosCierre
                         })
                     }
                 );
@@ -462,6 +539,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 tarjeta.querySelector(
                     ".kanban-cierre"
                 ).textContent = datos.fecha_cierre || "Sin fecha";
+                if (datos.total_hh !== null) {
+                    tarjeta.dataset.totalHh = datos.total_hh;
+                    tarjeta.querySelector(
+                        ".kanban-total-hh"
+                    ).textContent = datos.total_hh;
+                }
 
                 // CONFIRMACIÓN VISUAL
                 tarjeta.classList.add("kanban-actualizado");

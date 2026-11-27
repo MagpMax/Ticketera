@@ -9,15 +9,6 @@ TIPOS_SLA = (
     ("BAJO", "Bajo"),
 )
 TIPOS_SLA_VALIDOS = tuple(codigo for codigo, _ in TIPOS_SLA)
-DIAS_SEMANA = (
-    (0, "Lun"),
-    (1, "Mar"),
-    (2, "Mié"),
-    (3, "Jue"),
-    (4, "Vie"),
-    (5, "Sáb"),
-    (6, "Dom"),
-)
 
 
 class SlaConfig(db.Model):
@@ -58,16 +49,22 @@ class SlaConfig(db.Model):
     Es24x7 = db.Column(
         db.Boolean, nullable=False, default=False, server_default="0"
     )
-    DiasHabilitados = db.Column(
-        db.String(50),
-        nullable=False,
-        default="0,1,2,3,4",
-        server_default="0,1,2,3,4"
+    LunesJuevesActivo = db.Column(
+        db.Boolean, nullable=False, default=False, server_default="0"
     )
-    HoraInicio = db.Column(
+    LunesJuevesHoraInicio = db.Column(
         db.String(5), nullable=False, default="09:00", server_default="09:00"
     )
-    HoraFin = db.Column(
+    LunesJuevesHoraFin = db.Column(
+        db.String(5), nullable=False, default="18:00", server_default="18:00"
+    )
+    ViernesActivo = db.Column(
+        db.Boolean, nullable=False, default=False, server_default="0"
+    )
+    ViernesHoraInicio = db.Column(
+        db.String(5), nullable=False, default="09:00", server_default="09:00"
+    )
+    ViernesHoraFin = db.Column(
         db.String(5), nullable=False, default="18:00", server_default="18:00"
     )
     Activo = db.Column(db.Boolean, nullable=False, default=True, server_default="1")

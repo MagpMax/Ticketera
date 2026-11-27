@@ -68,38 +68,59 @@ ORDENES_TICKET = {
 }
 
 
-def _datos_horario_sla(sla):
-    dias = {
-        int(dia)
-        for dia in (sla.DiasHabilitados or "").split(",")
-        if dia.isdigit() and 0 <= int(dia) <= 6
-    }
-    hora_inicio = datetime.strptime(sla.HoraInicio, "%H:%M").time()
-    hora_fin = datetime.strptime(sla.HoraFin, "%H:%M").time()
-    return dias, hora_inicio, hora_fin
+def _rangos_horario_sla(sla):
+    rangos = []
+    if sla.LunesJuevesActivo:
+        rangos.append((
+            {0, 1, 2, 3},
+            datetime.strptime(sla.LunesJuevesHoraInicio, "%H:%M").time(),
+            datetime.strptime(sla.LunesJuevesHoraFin, "%H:%M").time()
+        ))
+    if sla.ViernesActivo:
+        rangos.append((
+            {4},
+            datetime.strptime(sla.ViernesHoraInicio, "%H:%M").time(),
+            datetime.strptime(sla.ViernesHoraFin, "%H:%M").time()
+        ))
+    return rangos
+
+
+def _ventanas_sla(sla, primer_dia, ultimo_dia):
+    rangos = _rangos_horario_sla(sla)
+    ventanas = []
+    dia = primer_dia
+    while dia <= ultimo_dia:
+        for dias, hora_inicio, hora_fin in rangos:
+            if dia.weekday() not in dias or hora_inicio == hora_fin:
+                continue
+
+            inicio_ventana = datetime.combine(dia, hora_inicio)
+            cruza_medianoche = hora_fin <= hora_inicio
+            fin_dia = dia + timedelta(days=1 if cruza_medianoche else 0)
+            fin_ventana = datetime.combine(fin_dia, hora_fin)
+
+            # El viernes puede extenderse hasta medianoche, pero no al sábado.
+            if dia.weekday() == 4 and cruza_medianoche:
+                fin_ventana = datetime.combine(
+                    dia + timedelta(days=1),
+                    datetime.min.time()
+                )
+            ventanas.append((inicio_ventana, fin_ventana))
+        dia += timedelta(days=1)
+    return ventanas
 
 
 def esta_en_horario_sla(dt, sla):
     if sla.Es24x7:
         return True
 
-    dias, hora_inicio, hora_fin = _datos_horario_sla(sla)
-    if hora_inicio == hora_fin:
-        return False
-
-    dia_actual = dt.weekday()
-    hora_actual = dt.time()
-    if hora_inicio < hora_fin:
-        return (
-            dia_actual in dias
-            and hora_inicio <= hora_actual < hora_fin
+    return any(
+        inicio <= dt < fin
+        for inicio, fin in _ventanas_sla(
+            sla,
+            dt.date() - timedelta(days=1),
+            dt.date()
         )
-
-    # En rangos nocturnos, el día seleccionado es el que inicia la franja.
-    dia_anterior = (dia_actual - 1) % 7
-    return (
-        (dia_actual in dias and hora_actual >= hora_inicio)
-        or (dia_anterior in dias and hora_actual < hora_fin)
     )
 
 
@@ -109,27 +130,35 @@ def _segundos_efectivos_sla(inicio, fin, sla):
     if sla.Es24x7:
         return (fin - inicio).total_seconds()
 
-    dias, hora_inicio, hora_fin = _datos_horario_sla(sla)
-    cruza_medianoche = hora_inicio > hora_fin
-    # Revisa desde ayer para contar la parte nocturna iniciada el día anterior.
-    dia = inicio.date() - (
-        timedelta(days=1) if cruza_medianoche else timedelta()
+    ventanas = _ventanas_sla(
+        sla,
+        inicio.date() - timedelta(days=1),
+        fin.date()
     )
+    tramos = []
+    for inicio_ventana, fin_ventana in ventanas:
+        tramo_inicio = max(inicio, inicio_ventana)
+        tramo_fin = min(fin, fin_ventana)
+        if tramo_fin > tramo_inicio:
+            tramos.append((tramo_inicio, tramo_fin))
+
+    tramos.sort()
     segundos_efectivos = 0
-    while dia <= fin.date():
-        if dia.weekday() in dias:
-            inicio_ventana = datetime.combine(dia, hora_inicio)
-            fin_ventana = datetime.combine(
-                dia + timedelta(days=1 if cruza_medianoche else 0),
-                hora_fin
-            )
-            tramo_inicio = max(inicio, inicio_ventana)
-            tramo_fin = min(fin, fin_ventana)
-            if tramo_fin > tramo_inicio:
-                segundos_efectivos += (
-                    tramo_fin - tramo_inicio
-                ).total_seconds()
-        dia += timedelta(days=1)
+    fin_tramo_anterior = None
+    for tramo_inicio, tramo_fin in tramos:
+        inicio_sin_solapamiento = (
+            max(tramo_inicio, fin_tramo_anterior)
+            if fin_tramo_anterior is not None
+            else tramo_inicio
+        )
+        if tramo_fin > inicio_sin_solapamiento:
+            segundos_efectivos += (
+                tramo_fin - inicio_sin_solapamiento
+            ).total_seconds()
+        fin_tramo_anterior = max(
+            fin_tramo_anterior or tramo_fin,
+            tramo_fin
+        )
     return segundos_efectivos
 
 
@@ -279,6 +308,37 @@ def _parsear_total_hh_ticket(valor):
     return Decimal(normalizado)
 
 
+def _validar_total_hh_ticket(valor):
+    valor = "" if valor is None else str(valor).strip()
+    if not valor:
+        return [], None
+
+    try:
+        total_hh = _parsear_total_hh_ticket(valor)
+    except InvalidOperation:
+        return ["Total HH debe ser un número válido."], None
+
+    if not total_hh.is_finite() or total_hh < 0:
+        return ["Total HH debe ser un número mayor o igual a cero."], None
+    if total_hh > Decimal("99999999.99"):
+        return ["Total HH supera el valor máximo permitido."], None
+    if total_hh % Decimal("0.5") != 0:
+        return ["Total HH debe avanzar en incrementos de 0.5."], None
+    return [], total_hh
+
+
+def _validar_cierre_ticket(estado_anterior, estado_nuevo, total_hh, resolucion):
+    if estado_nuevo != "Cerrado" or estado_anterior == "Cerrado":
+        return []
+
+    errores = []
+    if total_hh is None:
+        errores.append("Total HH es obligatorio para cerrar el ticket.")
+    if not isinstance(resolucion, str) or not resolucion.strip():
+        errores.append("La resolución es obligatoria para cerrar el ticket.")
+    return errores
+
+
 def _obtener_tipos_ticket():
     return TipoTicket.query.order_by(TipoTicket.NombreTipo).all()
 
@@ -354,20 +414,10 @@ def _validar_valores_ticket(valores, tipos_por_nombre):
     if tipo_ticket is None:
         errores.append("Selecciona un tipo válido.")
 
-    total_hh = None
-    if not valores["total_hh"]:
-        errores.append("Total HH es obligatorio.")
-    else:
-        try:
-            total_hh = _parsear_total_hh_ticket(valores["total_hh"])
-            if not total_hh.is_finite() or total_hh < 0:
-                errores.append("Total HH debe ser un número mayor o igual a cero.")
-            elif total_hh > Decimal("99999999.99"):
-                errores.append("Total HH supera el valor máximo permitido.")
-            elif total_hh % Decimal("0.5") != 0:
-                errores.append("Total HH debe avanzar en incrementos de 0.5.")
-        except InvalidOperation:
-            errores.append("Total HH debe ser un número válido.")
+    errores_total_hh, total_hh = _validar_total_hh_ticket(
+        valores["total_hh"]
+    )
+    errores.extend(errores_total_hh)
 
     return errores, fechas, total_hh, tipo_ticket
 
@@ -386,7 +436,7 @@ def nuevo_ticket():
         "tickets/nuevo_ticket.html",
         fecha=hoy,
         fecha_actual=hoy.strftime("%Y-%m-%d"),
-        valores={},
+        valores={"estado": "Abierto"},
         errores=[],
         modo_edicion=False,
         tipos_ticket=_obtener_tipos_ticket(),
@@ -453,9 +503,18 @@ def guardar_tickets_masivos():
         for campo in CAMPOS_TICKET:
             valor = fila.get(campo)
             valores[campo] = "" if valor is None else str(valor).strip()
-        if not any(valores.values()):
+        if not any(valores.values()) or (
+            valores["estado"] in ("", "Abierto")
+            and not any(
+                valores[campo]
+                for campo in CAMPOS_TICKET
+                if campo != "estado"
+            )
+        ):
             continue
 
+        if not valores["estado"]:
+            valores["estado"] = "Abierto"
         estado_normalizado = valores["estado"].casefold()
         valores["estado"] = next(
             (
@@ -575,7 +634,9 @@ def editar_ticket(ticket_id):
         ),
         "titulo": ticket.Titulo,
         "descripcion": ticket.Descripcion,
-        "total_hh": str(ticket.TotalHH),
+        "total_hh": (
+            str(ticket.TotalHH) if ticket.TotalHH is not None else ""
+        ),
         "estado": ticket.Estado,
         "tipo_ticket": (
             ticket.tipo_ticket.NombreTipo
@@ -761,6 +822,11 @@ def actualizar_estado_ticket(ticket_id):
         estado_anterior == "Cerrado"
         and estado in ("Abierto", "En Progreso")
     )
+    es_cierre = estado_anterior != "Cerrado" and estado == "Cerrado"
+    observacion_cierre = datos.get("observacion_cierre", "")
+    if not isinstance(observacion_cierre, str):
+        observacion_cierre = ""
+    observacion_cierre = observacion_cierre.strip()
     observacion_reapertura = datos.get("observacion_reapertura", "")
     if not isinstance(observacion_reapertura, str):
         observacion_reapertura = ""
@@ -771,7 +837,30 @@ def actualizar_estado_ticket(ticket_id):
             "mensaje": "La observación es obligatoria para reabrir el ticket."
         }), 400
 
+    total_hh_cierre = ticket.TotalHH
+    errores_total_hh = []
+    if es_cierre and total_hh_cierre is None:
+        errores_total_hh, total_hh_cierre = _validar_total_hh_ticket(
+            datos.get("total_hh")
+        )
+    errores_cierre = _validar_cierre_ticket(
+        estado_anterior,
+        estado,
+        total_hh_cierre,
+        observacion_cierre
+    )
+    errores_cierre = errores_total_hh + [
+        error for error in errores_cierre if error not in errores_total_hh
+    ]
+    if errores_cierre:
+        return jsonify({
+            "success": False,
+            "mensaje": " ".join(errores_cierre)
+        }), 400
+
     fecha_cambio = datetime.now() if estado_cambiado else None
+    if es_cierre and ticket.TotalHH is None:
+        ticket.TotalHH = total_hh_cierre
     ticket.Estado = estado
     if estado_cambiado and estado == "En Progreso":
         # Reinicia la fecha de inicio del plazo al entrar en "En Progreso".
@@ -787,7 +876,9 @@ def actualizar_estado_ticket(ticket_id):
             estado,
             fecha_cambio=fecha_cambio,
             observacion=(
-                observacion_reapertura if es_reapertura else None
+                observacion_cierre if es_cierre
+                else observacion_reapertura if es_reapertura
+                else None
             )
         ))
     try:
@@ -809,7 +900,8 @@ def actualizar_estado_ticket(ticket_id):
         "fecha_cierre": (
             ticket.FechaCierre.strftime("%d/%m/%Y")
             if ticket.FechaCierre else None
-        )
+        ),
+        "total_hh": str(ticket.TotalHH) if ticket.TotalHH is not None else None
     })
 
 
@@ -1129,6 +1221,8 @@ def guardar_ticket(ticket_id=None):
         campo: request.form.get(campo, "").strip()
         for campo in CAMPOS_TICKET
     }
+    if ticket_id is None and not valores["estado"]:
+        valores["estado"] = "Abierto"
     if ticket_id is not None:
         valores["fecha_apertura"] = ticket.FechaApertura.strftime("%Y-%m-%d")
 
@@ -1141,8 +1235,16 @@ def guardar_ticket(ticket_id=None):
         estado_anterior == "Cerrado"
         and valores["estado"] in ("Abierto", "En Progreso")
     )
+    es_cierre = (
+        valores["estado"] == "Cerrado"
+        and estado_anterior != "Cerrado"
+    )
     observacion_reapertura = request.form.get(
         "observacion_reapertura",
+        ""
+    ).strip()
+    observacion_cierre = request.form.get(
+        "observacion_cierre",
         ""
     ).strip()
 
@@ -1151,6 +1253,15 @@ def guardar_ticket(ticket_id=None):
         valores,
         _mapear_tipos_ticket(tipos_ticket)
     )
+    total_hh_cierre = (
+        total_hh if total_hh is not None else ticket.TotalHH
+    )
+    errores.extend(_validar_cierre_ticket(
+        estado_anterior,
+        valores["estado"],
+        total_hh_cierre,
+        observacion_cierre
+    ))
     if es_reapertura and not observacion_reapertura:
         errores.append("La observación es obligatoria para reabrir el ticket.")
 
@@ -1169,7 +1280,8 @@ def guardar_ticket(ticket_id=None):
             tipo_ticket_original=(
                 ticket.tipo_ticket.NombreTipo if ticket.tipo_ticket else ""
             ),
-            observacion_reapertura=observacion_reapertura
+            observacion_reapertura=observacion_reapertura,
+            observacion_cierre=observacion_cierre
         ), 400
 
     fecha_cambio = (
@@ -1194,7 +1306,8 @@ def guardar_ticket(ticket_id=None):
     )
     ticket.Titulo = valores["titulo"]
     ticket.Descripcion = valores["descripcion"]
-    ticket.TotalHH = total_hh
+    if total_hh is not None or ticket_id is None:
+        ticket.TotalHH = total_hh
     ticket.Estado = valores["estado"]
     ticket.tipo_ticket = tipo_ticket
 
@@ -1217,7 +1330,9 @@ def guardar_ticket(ticket_id=None):
             None,
             ticket.Estado,
             fecha_cambio=fecha_cambio,
-            observacion="Creación de ticket"
+            observacion=(
+                observacion_cierre if es_cierre else "Creación de ticket"
+            )
         ))
     elif estado_cambiado:
         db.session.add(_crear_historial_estado(
@@ -1226,7 +1341,9 @@ def guardar_ticket(ticket_id=None):
             ticket.Estado,
             fecha_cambio=fecha_cambio,
             observacion=(
-                observacion_reapertura if es_reapertura else None
+                observacion_cierre if es_cierre
+                else observacion_reapertura if es_reapertura
+                else None
             )
         ))
 
