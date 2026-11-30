@@ -79,6 +79,8 @@ def usuarios_por_empresa():
 
     usuarios = User.query.filter_by(
         IdEmpresa=empresa_id
+    ).filter(
+        User.MostrarEnListas.is_(True)
     ).order_by(User.NombreCompleto, User.Usuario).all()
 
     return jsonify([

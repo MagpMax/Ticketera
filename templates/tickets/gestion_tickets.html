@@ -87,7 +87,10 @@
                     <label for="gestion_empresa_id">
                         Empresa
                     </label>
-                    <select id="gestion_empresa_id" name="empresa_id">
+                    <select
+                        id="gestion_empresa_id"
+                        name="empresa_id"
+                        data-user-select-id="gestion_usuario_id">
                         <option value="">Todas las empresas</option>
                         {% for empresa in empresas %}
                         <option
@@ -110,7 +113,9 @@
                         {% for usuario in usuarios %}
                         <option
                             value="{{ usuario.IdUsuario }}"
-                            {% if valores_filtro.usuario_id == usuario.IdUsuario|string %}selected{% endif %}>
+                            data-empresa-id="{{ usuario.IdEmpresa or '' }}"
+                            {% if current_user.EsAdministrador and valores_filtro.empresa_id and usuario.IdEmpresa|string != valores_filtro.empresa_id %}hidden{% endif %}
+                            {% if valores_filtro.usuario_id == usuario.IdUsuario|string and (not current_user.EsAdministrador or not valores_filtro.empresa_id or usuario.IdEmpresa|string == valores_filtro.empresa_id) %}selected{% endif %}>
                             {{ usuario.Usuario }}
                         </option>
                         {% endfor %}
@@ -351,23 +356,37 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+
     confirmarCierre.addEventListener("click", () => {
         const resolucion = resolucionCierre.value.trim();
         if (!resolucion) {
             resolucionCierre.setCustomValidity(
-                "La resolución es obligatoria para cerrar el ticket."
+                "Debe ingresar la resolución para cerrar el ticket."
             );
             resolucionCierre.reportValidity();
             return;
         }
         resolucionCierre.setCustomValidity("");
-        if (
-            !campoTotalHhCierre.hidden
-            && (!totalHhCierre.value || !totalHhCierre.checkValidity())
-        ) {
-            totalHhCierre.reportValidity();
-            return;
+
+
+        if (!campoTotalHhCierre.hidden) {
+            if (!totalHhCierre.value) {
+                totalHhCierre.setCustomValidity(
+                    "Debe ingresar el total de HH para cerrar el ticket."
+                );
+                totalHhCierre.reportValidity();
+                return;
+            }
+            if (!totalHhCierre.checkValidity()) {
+                totalHhCierre.reportValidity();
+                return;
+            }
+
+            totalHhCierre.setCustomValidity("");
         }
+
+
+
         finalizarSolicitudCierre({
             observacion_cierre: resolucion,
             total_hh: campoTotalHhCierre.hidden
@@ -505,7 +524,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
             }
 
-            // ACTUALIZACIÓN VISUAL OPTIMISTA
+            // ACTUALIZACIÓN VISUAL
             contenedorNuevo.appendChild(tarjeta);
             tarjeta.dataset.estado = nuevoEstado;
             actualizarContadores();
@@ -565,4 +584,5 @@ document.addEventListener("DOMContentLoaded", () => {
     actualizarContadores();
 });
 </script>
+<script src="{{ url_for('static', filename='js/ticket_user_filter.js') }}"></script>
 {% endblock %}

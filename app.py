@@ -68,6 +68,11 @@ with app.app_context():
             'ALTER TABLE "Usuarios" ADD COLUMN "totp_verificado" '
             'BOOLEAN NOT NULL DEFAULT 0'
         ))
+    if "MostrarEnListas" not in columnas_usuario:
+        db.session.execute(text(
+            'ALTER TABLE "Usuarios" ADD COLUMN "MostrarEnListas" '
+            'BOOLEAN NOT NULL DEFAULT 1'
+        ))
 
     if not TipoTicket.query.first():
         db.session.add_all([

@@ -97,6 +97,8 @@ class TicketClosureTests(unittest.TestCase):
         formulario = self.client.get("/ticket/nuevo")
         self.assertEqual(formulario.status_code, 200)
         self.assertIn(b'<option value="Abierto"\n                            selected>', formulario.data)
+        self.assertNotIn(b'id="modalCierreTicket"', formulario.data)
+        self.assertIn(b'id="campoResolucionCierre"', formulario.data)
 
         individual = self.client.post("/ticket/guardar", data={
             "fecha_apertura": fecha,
@@ -124,6 +126,43 @@ class TicketClosureTests(unittest.TestCase):
             self.assertEqual(len(creados), 2)
             self.assertTrue(all(ticket.Estado == "Abierto" for ticket in creados))
             self.assertTrue(all(ticket.TotalHH is None for ticket in creados))
+
+    def test_cierre_desde_creacion_valida_al_enviar(self):
+        fecha = datetime.now().strftime("%Y-%m-%d")
+        campos = {
+            "fecha_apertura": fecha,
+            "fecha_cierre": fecha,
+            "titulo": "Nuevo ticket cerrado",
+            "descripcion": "Descripción de prueba",
+            "tipo_ticket": "Requerimiento",
+            "estado": "Cerrado",
+            "total_hh": ""
+        }
+
+        sin_datos = self.client.post("/ticket/guardar", data=campos)
+        self.assertEqual(sin_datos.status_code, 400)
+        self.assertIn(b"Total HH es obligatorio", sin_datos.data)
+        self.assertIn(b"resoluci", sin_datos.data)
+
+        campos["total_hh"] = "2"
+        campos["observacion_cierre"] = "Resolución del ticket nuevo"
+        respuesta = self.client.post("/ticket/guardar", data=campos)
+        self.assertEqual(respuesta.status_code, 302)
+
+        with self.app.app_context():
+            ticket = Ticket.query.filter_by(
+                Titulo="Nuevo ticket cerrado"
+            ).one()
+            historial = TicketHistorialEstado.query.filter_by(
+                IdTicket=ticket.IdTicket,
+                EstadoNuevo="Cerrado"
+            ).one()
+            self.assertEqual(ticket.Estado, "Cerrado")
+            self.assertEqual(str(ticket.TotalHH), "2.00")
+            self.assertEqual(
+                historial.Observacion,
+                "Resolución del ticket nuevo"
+            )
 
     def test_cierre_kanban_exige_horas_y_resolucion_y_guarda_historial(self):
         sin_datos = self.client.post(
@@ -185,6 +224,13 @@ class TicketClosureTests(unittest.TestCase):
 
     def test_cierre_desde_edicion_exige_resolucion_y_guarda_observacion(self):
         fecha = datetime.now().strftime("%Y-%m-%d")
+        formulario = self.client.get(
+            f"/ticket/{self.ticket_id}/editar"
+        )
+        self.assertEqual(formulario.status_code, 200)
+        self.assertNotIn(b'id="modalCierreTicket"', formulario.data)
+        self.assertIn(b'id="campoResolucionCierre"', formulario.data)
+
         campos = {
             "fecha_apertura": fecha,
             "fecha_cierre": fecha,

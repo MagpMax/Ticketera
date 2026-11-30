@@ -203,7 +203,8 @@ def editar_usuario(user_id=None):
         "perfil_id": str(user.IdPerfil or ""),
         "empresa_id": str(user.IdEmpresa or ""),
         "grupo_id": str(user.IdGrupo or ""),
-        "activo": user.Activo is not False
+        "activo": user.Activo is not False,
+        "mostrar_en_listas": user.MostrarEnListas is not False
     }
     errores = []
 
@@ -215,7 +216,10 @@ def editar_usuario(user_id=None):
             "perfil_id": request.form.get("perfil_id", ""),
             "empresa_id": request.form.get("empresa_id", ""),
             "grupo_id": request.form.get("grupo_id", ""),
-            "activo": request.form.get("activo") == "on"
+            "activo": request.form.get("activo") == "on",
+            "mostrar_en_listas": (
+                request.form.get("mostrar_en_listas") == "on"
+            )
         })
         password = request.form.get("password", "")
 
@@ -292,6 +296,7 @@ def editar_usuario(user_id=None):
         user.IdEmpresa = empresa.IdEmpresa
         user.IdGrupo = grupo.IdGrupo
         user.Activo = valores["activo"]
+        user.MostrarEnListas = valores["mostrar_en_listas"]
         if password:
             user.PasswordHash = bcrypt.hashpw(
                 password.encode("utf-8"),

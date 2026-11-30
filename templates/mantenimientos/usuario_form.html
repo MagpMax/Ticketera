@@ -56,7 +56,7 @@
 
                 <div class="usuario-form-field">
                     <label for="usuario">
-                        Nombre de usuario <span class="required">*</span>
+                        ID de usuario <span class="required">*</span>
                     </label>
 
                     <input
@@ -237,6 +237,28 @@
                     <span class="usuario-active-label">
                         Usuario activo
                     </span>
+                </div>
+
+                <div class="usuario-active-control">
+                    <div>
+                        <strong>Listas desplegables</strong>
+                        <span>Permite seleccionar este usuario en filtros y otros formularios.</span>
+                    </div>
+
+                    <label class="usuario-switch">
+                        <input
+                            id="mostrar_en_listas"
+                            type="checkbox"
+                            name="mostrar_en_listas"
+                            aria-label="Mostrar usuario en listas desplegables"
+                            {% if valores.mostrar_en_listas %}checked{% endif %}>
+
+                        <span class="usuario-switch-slider"></span>
+                    </label>
+
+                    <label class="usuario-active-label" for="mostrar_en_listas">
+                        Mostrar en listas
+                    </label>
                 </div>
 
             </div>

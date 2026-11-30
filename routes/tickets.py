@@ -766,9 +766,13 @@ def listar_tickets():
     ), 400 if errores else 200
 
 
+
 @ticket_bp.route("/tickets/gestion")
 @login_required
 def gestion_tickets():
+    if current_user.EsCliente:
+        abort(403)
+
     (
         consulta,
         errores,
@@ -911,9 +915,14 @@ def _consulta_tickets_filtrada(incluir_estado=True):
         "fecha_desde" not in request.args
         and "fecha_hasta" not in request.args
     ):
-        fecha_desde_predeterminada = (
-            datetime.now() - timedelta(days=30)
-        ).date().isoformat()
+        if current_user.EsAdministrador or current_user.EsCliente:
+            fecha_desde_predeterminada = (
+                datetime.now() - timedelta(days=30)
+            ).date().isoformat()
+        else:
+            fecha_desde_predeterminada = (
+                datetime.now() - timedelta(days=7)
+            ).date().isoformat()
 
     valores_filtro = {
         "fecha_desde": request.args.get(
@@ -975,12 +984,16 @@ def _consulta_tickets_filtrada(incluir_estado=True):
         valores_filtro["empresa_id"] = request.args.get("empresa_id", "").strip()
         valores_filtro["usuario_id"] = request.args.get("usuario_id", "").strip()
         empresas = Empresa.query.order_by(Empresa.NombreEmpresa).all()
-        usuarios = User.query.order_by(User.Usuario).all()
+        usuarios = User.query.filter(
+            User.MostrarEnListas.is_(True)
+        ).order_by(User.Usuario).all()
     elif current_user.EsCliente:
         valores_filtro["usuario_id"] = request.args.get("usuario_id", "").strip()
         if current_user.IdEmpresa:
             usuarios = User.query.filter_by(
                 IdEmpresa=current_user.IdEmpresa
+            ).filter(
+                User.MostrarEnListas.is_(True)
             ).order_by(User.Usuario).all()
 
     empresa_id = None

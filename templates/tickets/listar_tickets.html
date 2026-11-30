@@ -85,7 +85,10 @@
                 {% if current_user.EsAdministrador %}
                 <div class="tickets-field">
                     <label for="empresa_id">Empresa</label>
-                    <select id="empresa_id" name="empresa_id">
+                    <select
+                        id="empresa_id"
+                        name="empresa_id"
+                        data-user-select-id="usuario_id">
                         <option value="">Todas las empresas</option>
                         {% for empresa in empresas %}
                         <option value="{{ empresa.IdEmpresa }}"
@@ -103,8 +106,11 @@
                     <select id="usuario_id" name="usuario_id">
                         <option value="">Todos los usuarios</option>
                         {% for usuario in usuarios %}
-                        <option value="{{ usuario.IdUsuario }}"
-                                {% if valores_filtro.usuario_id == usuario.IdUsuario|string %}selected{% endif %}>
+                        <option
+                            value="{{ usuario.IdUsuario }}"
+                            data-empresa-id="{{ usuario.IdEmpresa or '' }}"
+                            {% if current_user.EsAdministrador and valores_filtro.empresa_id and usuario.IdEmpresa|string != valores_filtro.empresa_id %}hidden{% endif %}
+                                {% if valores_filtro.usuario_id == usuario.IdUsuario|string and (not current_user.EsAdministrador or not valores_filtro.empresa_id or usuario.IdEmpresa|string == valores_filtro.empresa_id) %}selected{% endif %}>
                             {{ usuario.Usuario }}
                         </option>
                         {% endfor %}
@@ -383,6 +389,7 @@
     });
 })();
 </script>
+<script src="{{ url_for('static', filename='js/ticket_user_filter.js') }}"></script>
 {# Inicia la actualización en vivo de los contadores SLA del listado. #}
 <script src="{{ url_for('static', filename='js/sla_contador.js') }}"></script>
 

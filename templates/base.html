@@ -61,35 +61,35 @@
 
             {% endif %}
 
+
+
+
+            {% if not current_user.EsCliente %}
             <a href="{{ url_for('tickets.gestion_tickets') }}"
                class="internal-option">
-
                 <span class="internal-option-icon cyan">▦</span>
-
                 <span class="internal-option-text">
                     <strong>Tablero Kanban</strong>
                     <small>Gestión de estados</small>
                 </span>
-
                 <span class="option-arrow">→</span>
-
             </a>
+            {% endif %}
+            
 
             {% if current_user.EsAdministrador or current_user.EsCliente %}
-
             <a href="{{ url_for('estadisticas.pagina_estadisticas') }}"
                class="internal-option">
-
                 <span class="internal-option-icon blue">▥</span>
-
                 <span class="internal-option-text">
                     <strong>Estadísticas</strong>
                     <small>Informes e indicadores</small>
                 </span>
-
                 <span class="option-arrow">→</span>
-
             </a>
+
+
+
 
             {% if current_user.EsAdministrador %}
             <a href="{{ url_for('maintenance.index') }}"

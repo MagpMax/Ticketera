@@ -43,6 +43,13 @@ class User(UserMixin, db.Model):
         default=True
     )
 
+    MostrarEnListas = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default="1"
+    )
+
     IdPerfil = db.Column(
         db.Integer,
         db.ForeignKey("Perfiles.IdPerfil")

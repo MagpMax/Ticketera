@@ -43,6 +43,7 @@ CREATE TABLE "Usuarios" (
 	"Correo" VARCHAR(200), 
 	"PasswordHash" VARCHAR(500), 
 	"Activo" BOOLEAN NOT NULL DEFAULT 1, 
+	"MostrarEnListas" BOOLEAN NOT NULL DEFAULT 1,
 	"IdPerfil" INTEGER, 
 	"IdEmpresa" INTEGER, 
 	"IdGrupo" INTEGER,

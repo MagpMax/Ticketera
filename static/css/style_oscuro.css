@@ -5234,6 +5234,10 @@ input[type="checkbox"] {
     min-width: 0;
 }
 
+.ticket-field[hidden] {
+    display: none;
+}
+
 .ticket-field.full-width {
     grid-column: 1 / -1;
 }
