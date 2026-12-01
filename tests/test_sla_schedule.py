@@ -108,50 +108,66 @@ class SlaScheduleTests(unittest.TestCase):
             False, True, "09:00", "17:00", True, "10:00", "15:00"
         ), [])
 
-    def test_migracion_legacy_y_repeticion_idempotente(self):
+    def test_limpieza_columnas_obsoletas_preserva_horario_vigente(self):
         engine = create_engine("sqlite://")
         with engine.begin() as connection:
+            connection.execute(text('CREATE TABLE "Empresas" ("IdEmpresa" INTEGER PRIMARY KEY)'))
+            connection.execute(text('CREATE TABLE "GruposTrabajo" ("IdGrupo" INTEGER PRIMARY KEY)'))
+            connection.execute(text('CREATE TABLE "TiposTicket" ("IdTipoTicket" INTEGER PRIMARY KEY)'))
             connection.execute(text('''
                 CREATE TABLE "SlaConfig" (
                     "IdSlaConfig" INTEGER PRIMARY KEY,
+                    "IdEmpresa" INTEGER NOT NULL,
+                    "IdGrupo" INTEGER NOT NULL,
+                    "IdTipoTicket" INTEGER NOT NULL,
+                    "TipoSla" VARCHAR(10) NOT NULL,
+                    "TiempoRespuestaMinutos" INTEGER NOT NULL,
+                    "PorcentajeVerde" INTEGER NOT NULL DEFAULT 70,
+                    "PorcentajeAmarillo" INTEGER NOT NULL DEFAULT 30,
+                    "LunesJuevesActivo" BOOLEAN NOT NULL DEFAULT 0,
+                    "LunesJuevesHoraInicio" VARCHAR(5) NOT NULL DEFAULT '09:00',
+                    "LunesJuevesHoraFin" VARCHAR(5) NOT NULL DEFAULT '18:00',
+                    "ViernesActivo" BOOLEAN NOT NULL DEFAULT 0,
+                    "ViernesHoraInicio" VARCHAR(5) NOT NULL DEFAULT '09:00',
+                    "ViernesHoraFin" VARCHAR(5) NOT NULL DEFAULT '18:00',
                     "Activo" BOOLEAN NOT NULL DEFAULT 1,
                     "Es24x7" BOOLEAN NOT NULL DEFAULT 0,
                     "DiasHabilitados" VARCHAR(50),
                     "HoraInicio" VARCHAR(5),
-                    "HoraFin" VARCHAR(5)
+                    "HoraFin" VARCHAR(5),
+                    UNIQUE ("IdEmpresa", "IdGrupo", "IdTipoTicket"),
+                    CHECK ("TipoSla" IN ('ALTO', 'MEDIO', 'BAJO')),
+                    CHECK ("TiempoRespuestaMinutos" > 0),
+                    FOREIGN KEY ("IdEmpresa") REFERENCES "Empresas" ("IdEmpresa"),
+                    FOREIGN KEY ("IdGrupo") REFERENCES "GruposTrabajo" ("IdGrupo"),
+                    FOREIGN KEY ("IdTipoTicket") REFERENCES "TiposTicket" ("IdTipoTicket")
                 )
             '''))
             connection.execute(text('''
                 INSERT INTO "SlaConfig"
-                    ("IdSlaConfig", "Activo", "Es24x7", "DiasHabilitados",
-                     "HoraInicio", "HoraFin")
+                    ("IdSlaConfig", "IdEmpresa", "IdGrupo", "IdTipoTicket",
+                     "TipoSla", "TiempoRespuestaMinutos", "Activo", "Es24x7",
+                     "DiasHabilitados", "HoraInicio", "HoraFin",
+                     "LunesJuevesActivo", "LunesJuevesHoraInicio",
+                     "LunesJuevesHoraFin", "ViernesActivo",
+                     "ViernesHoraInicio", "ViernesHoraFin")
                 VALUES
-                    (1, 1, 0, '0,1,2,4', '09:00', '20:00'),
-                    (2, 1, 0, '5,6', '10:00', '16:00'),
-                    (3, 1, 1, '0,1,2,3,4', '08:00', '18:00')
+                    (1, 1, 2, 3, 'ALTO', 60, 1, 0, 'nonsense', '00:00', '00:01', 1, '08:11', '17:12', 1, '10:13', '19:14')
             '''))
             self.assertTrue(migrar_horario_sla_legacy(connection))
-            filas = connection.execute(text(
-                '''SELECT "IdSlaConfig", "Activo", "Es24x7",
-                          "LunesJuevesActivo", "LunesJuevesHoraInicio",
-                          "LunesJuevesHoraFin", "ViernesActivo",
-                          "ViernesHoraInicio", "ViernesHoraFin"
-                   FROM "SlaConfig" ORDER BY "IdSlaConfig"'''
-            )).fetchall()
+            filas = connection.execute(text('''SELECT "IdSlaConfig",
+                "LunesJuevesActivo", "LunesJuevesHoraInicio", "LunesJuevesHoraFin",
+                "ViernesActivo", "ViernesHoraInicio", "ViernesHoraFin"
+                FROM "SlaConfig"''')).fetchall()
             self.assertFalse(migrar_horario_sla_legacy(connection))
-
-        self.assertEqual(
-            tuple(filas[0]),
-            (1, 1, 0, 1, "09:00", "20:00", 1, "09:00", "20:00")
-        )
-        self.assertEqual(
-            tuple(filas[1]),
-            (2, 0, 0, 0, "10:00", "16:00", 0, "10:00", "16:00")
-        )
-        self.assertEqual(
-            tuple(filas[2]),
-            (3, 1, 1, 0, "08:00", "18:00", 0, "08:00", "18:00")
-        )
+            columnas = [r[1] for r in connection.exec_driver_sql("PRAGMA table_info('SlaConfig')")]
+            self.assertEqual(columnas, ["IdSlaConfig", "IdEmpresa", "IdGrupo", "IdTipoTicket",
+                "TipoSla", "TiempoRespuestaMinutos", "PorcentajeVerde", "PorcentajeAmarillo",
+                "Es24x7", "LunesJuevesActivo", "LunesJuevesHoraInicio", "LunesJuevesHoraFin",
+                "ViernesActivo", "ViernesHoraInicio", "ViernesHoraFin", "Activo"])
+            self.assertEqual(tuple(filas[0]), (1, 1, "08:11", "17:12", 1, "10:13", "19:14"))
+            self.assertEqual(connection.exec_driver_sql("PRAGMA foreign_key_list('SlaConfig')").fetchall().__len__(), 3)
+            self.assertEqual(connection.exec_driver_sql("PRAGMA index_list('SlaConfig')").fetchall().__len__(), 1)
         engine.dispose()
 
 

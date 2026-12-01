@@ -1,76 +1,91 @@
-from sqlalchemy import inspect, text
+"""Rebuild SlaConfig into its definitive, ordered schema."""
+
+from sqlalchemy import inspect
 
 
-_COLUMNAS_HORARIO_SLA = {
-    "LunesJuevesActivo": 'BOOLEAN NOT NULL DEFAULT 0',
-    "LunesJuevesHoraInicio": "VARCHAR(5) NOT NULL DEFAULT '09:00'",
-    "LunesJuevesHoraFin": "VARCHAR(5) NOT NULL DEFAULT '18:00'",
-    "ViernesActivo": 'BOOLEAN NOT NULL DEFAULT 0',
-    "ViernesHoraInicio": "VARCHAR(5) NOT NULL DEFAULT '09:00'",
-    "ViernesHoraFin": "VARCHAR(5) NOT NULL DEFAULT '18:00'",
+_COLUMNAS_FINALES = (
+    "IdSlaConfig",
+    "IdEmpresa",
+    "IdGrupo",
+    "IdTipoTicket",
+    "TipoSla",
+    "TiempoRespuestaMinutos",
+    "PorcentajeVerde",
+    "PorcentajeAmarillo",
+    "Es24x7",
+    "LunesJuevesActivo",
+    "LunesJuevesHoraInicio",
+    "LunesJuevesHoraFin",
+    "ViernesActivo",
+    "ViernesHoraInicio",
+    "ViernesHoraFin",
+    "Activo",
+)
+_OBSOLETAS = {"DiasHabilitados", "HoraInicio", "HoraFin"}
+_VIGENTES = {
+    "LunesJuevesActivo", "LunesJuevesHoraInicio", "LunesJuevesHoraFin",
+    "ViernesActivo", "ViernesHoraInicio", "ViernesHoraFin",
 }
 
 
 def migrar_horario_sla_legacy(connection):
-    columnas = {
+    """Remove obsolete schedule columns without reading or changing their data.
+
+    The caller owns the transaction. Existing current schedule values are copied
+    byte-for-byte by SQLite; missing current schedule columns are an error.
+    """
+    columnas = tuple(
         columna["name"]
         for columna in inspect(connection).get_columns("SlaConfig")
-    }
-    faltantes = _COLUMNAS_HORARIO_SLA.keys() - columnas
-    if not faltantes:
+    )
+    if not _VIGENTES.issubset(columnas):
+        raise RuntimeError("SlaConfig no contiene todos los campos SLA vigentes.")
+    if columnas == _COLUMNAS_FINALES:
         return False
 
-    for nombre in faltantes:
-        connection.execute(text(
-            f'ALTER TABLE "SlaConfig" ADD COLUMN "{nombre}" '
-            f'{_COLUMNAS_HORARIO_SLA[nombre]}'
-        ))
-
-    dias = (
-        '"DiasHabilitados"'
-        if "DiasHabilitados" in columnas else "'0,1,2,3,4'"
-    )
-    es_24x7 = '"Es24x7"' if "Es24x7" in columnas else "0"
-    hora_inicio = '"HoraInicio"' if "HoraInicio" in columnas else "'09:00'"
-    hora_fin = '"HoraFin"' if "HoraFin" in columnas else "'18:00'"
-    filas = connection.execute(text(
-        f'''SELECT "IdSlaConfig", "Activo", {es_24x7}, {dias},
-                   {hora_inicio}, {hora_fin}
-            FROM "SlaConfig"'''
-    )).fetchall()
-
-    for fila in filas:
-        dias_legacy = {
-            int(dia)
-            for dia in (fila[3] or "").split(",")
-            if dia.isdigit() and 0 <= int(dia) <= 6
-        }
-        es_24x7_actual = bool(fila[2])
-        lunes_jueves_activo = (
-            not es_24x7_actual and bool(dias_legacy.intersection({0, 1, 2, 3}))
+    indexes = connection.exec_driver_sql(
+        "SELECT sql FROM sqlite_master WHERE type='index' "
+        "AND tbl_name='SlaConfig' AND sql IS NOT NULL"
+    ).scalars().all()
+    connection.exec_driver_sql('DROP TABLE IF EXISTS "SlaConfig_new"')
+    connection.exec_driver_sql('''
+        CREATE TABLE "SlaConfig_new" (
+            "IdSlaConfig" INTEGER NOT NULL PRIMARY KEY,
+            "IdEmpresa" INTEGER NOT NULL REFERENCES "Empresas" ("IdEmpresa"),
+            "IdGrupo" INTEGER NOT NULL REFERENCES "GruposTrabajo" ("IdGrupo"),
+            "IdTipoTicket" INTEGER NOT NULL REFERENCES "TiposTicket" ("IdTipoTicket"),
+            "TipoSla" VARCHAR(10) NOT NULL,
+            "TiempoRespuestaMinutos" INTEGER NOT NULL,
+            "PorcentajeVerde" INTEGER NOT NULL DEFAULT 70,
+            "PorcentajeAmarillo" INTEGER NOT NULL DEFAULT 30,
+            "Es24x7" BOOLEAN NOT NULL DEFAULT 0,
+            "LunesJuevesActivo" BOOLEAN NOT NULL DEFAULT 0,
+            "LunesJuevesHoraInicio" VARCHAR(5) NOT NULL DEFAULT '09:00',
+            "LunesJuevesHoraFin" VARCHAR(5) NOT NULL DEFAULT '18:00',
+            "ViernesActivo" BOOLEAN NOT NULL DEFAULT 0,
+            "ViernesHoraInicio" VARCHAR(5) NOT NULL DEFAULT '09:00',
+            "ViernesHoraFin" VARCHAR(5) NOT NULL DEFAULT '18:00',
+            "Activo" BOOLEAN NOT NULL DEFAULT 1,
+            CONSTRAINT uq_sla_empresa_grupo_tipo UNIQUE ("IdEmpresa", "IdGrupo", "IdTipoTicket"),
+            CONSTRAINT ck_sla_tipo_valido CHECK ("TipoSla" IN ('ALTO', 'MEDIO', 'BAJO')),
+            CONSTRAINT ck_sla_tiempo_positivo CHECK ("TiempoRespuestaMinutos" > 0)
         )
-        viernes_activo = not es_24x7_actual and 4 in dias_legacy
-        activo = bool(fila[1])
-        if not es_24x7_actual and not lunes_jueves_activo and not viernes_activo:
-            activo = False
+    ''')
 
-        connection.execute(text(
-            '''UPDATE "SlaConfig"
-               SET "LunesJuevesActivo" = :lunes_jueves_activo,
-                   "LunesJuevesHoraInicio" = :hora_inicio,
-                   "LunesJuevesHoraFin" = :hora_fin,
-                   "ViernesActivo" = :viernes_activo,
-                   "ViernesHoraInicio" = :hora_inicio,
-                   "ViernesHoraFin" = :hora_fin,
-                   "Activo" = :activo
-               WHERE "IdSlaConfig" = :sla_id'''
-        ), {
-            "lunes_jueves_activo": lunes_jueves_activo,
-            "hora_inicio": fila[4] or "09:00",
-            "hora_fin": fila[5] or "18:00",
-            "viernes_activo": viernes_activo,
-            "activo": activo,
-            "sla_id": fila[0],
-        })
-
+    existentes = set(columnas)
+    faltantes_no_obsoletas = set(_COLUMNAS_FINALES) - existentes
+    if faltantes_no_obsoletas:
+        raise RuntimeError(
+            "No se puede reconstruir SlaConfig; faltan columnas vigentes: "
+            + ", ".join(sorted(faltantes_no_obsoletas))
+        )
+    nombres = ", ".join(f'"{nombre}"' for nombre in _COLUMNAS_FINALES)
+    connection.exec_driver_sql(
+        f'INSERT INTO "SlaConfig_new" ({nombres}) '
+        f'SELECT {nombres} FROM "SlaConfig"'
+    )
+    connection.exec_driver_sql('DROP TABLE "SlaConfig"')
+    connection.exec_driver_sql('ALTER TABLE "SlaConfig_new" RENAME TO "SlaConfig"')
+    for index_sql in indexes:
+        connection.exec_driver_sql(index_sql)
     return True
