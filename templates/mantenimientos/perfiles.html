@@ -12,7 +12,7 @@
         <div>
             <span class="usuarios-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
             <h2>Mantención de roles y perfiles</h2>
-            <p>Define qué perfiles tienen privilegios de administración.</p>
+
         </div>
 
         <div class="usuarios-actions">
@@ -21,17 +21,13 @@
                 <span>＋</span> Crear perfil
             </a>
 
-            <a class="usuarios-btn usuarios-btn-secondary"
-               href="{{ url_for('maintenance.index') }}">
-                ← Volver
-            </a>
         </div>
     </div>
 
     <!-- Mensajes -->
     {% with mensajes = get_flashed_messages(with_categories=true) %}
         {% for categoria, mensaje in mensajes %}
-            <div class="usuarios-alert {{ categoria }}">
+            <div class="usuarios-alert flash-notification {{ categoria }}">
                 {{ mensaje }}
             </div>
         {% endfor %}
@@ -57,7 +53,7 @@
         <div class="usuarios-table-heading">
             <div>
                 <h3>Listado de roles y perfiles</h3>
-                <p>Perfiles disponibles y sus privilegios de administración</p>
+
             </div>
 
             <span class="usuarios-table-label">PERFILES</span>
@@ -86,6 +82,10 @@
                             {% if perfil.EsAdministrador %}
                                 <span class="perfil-privilegio administrador">
                                     <span></span> Administrador
+                                </span>
+                            {% elif perfil.NombrePerfil|lower == 'cliente' %}
+                                <span class="perfil-privilegio estandar">
+                                    <span></span> Cliente
                                 </span>
                             {% else %}
                                 <span class="perfil-privilegio estandar">

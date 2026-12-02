@@ -1,0 +1,44 @@
+<dialog
+    id="modalCierreTicket"
+    class="modal-cierre-ticket"
+    aria-labelledby="modalCierreTitulo">
+    <div class="modal-cierre-contenido">
+        <h2 id="modalCierreTitulo">Cerrar ticket</h2>
+        <p>Ingresar las HH y la resolución del ticket para confirmar el cierre.</p>
+        <div id="campoTotalHhCierre" class="modal-cierre-campo" hidden>
+            <label for="totalHhCierre">Total HH <span class="required">*</span></label>
+            <input
+                id="totalHhCierre"
+                type="number"
+                min="0"
+                max="99999999.99"
+                step="0.5"
+                inputmode="decimal"
+                aria-describedby="ayudaTotalHhCierre">
+            <small id="ayudaTotalHhCierre">
+                
+            </small>
+        </div>
+        <div class="modal-cierre-campo">
+            <label for="resolucionCierre">
+                Resolución <span class="required">*</span>
+            </label>
+            <textarea
+                id="resolucionCierre"
+                rows="5"
+                required
+                aria-describedby="ayudaResolucionCierre"></textarea>
+            <small id="ayudaResolucionCierre">
+                
+            </small>
+        </div>
+        <div class="modal-cierre-acciones">
+            <button id="cancelarCierre" type="button" class="ticket-cancel-button">
+                Cancelar
+            </button>
+            <button id="confirmarCierre" type="button" class="ticket-save-button">
+                Confirmar cierre
+            </button>
+        </div>
+    </div>
+</dialog>

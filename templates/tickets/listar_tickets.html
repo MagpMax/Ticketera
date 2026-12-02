@@ -1,645 +1,396 @@
-
 {% extends 'base.html' %}
 
-{% block title %}Gestión de Tickets | Sistema de Tickets{% endblock %}
+{% block title %}Tickets registrados | Sistema de Tickets{% endblock %}
 
 {% block container_class %}contenedor-tickets{% endblock %}
 
 {% block content %}
 
-<div class="tickets-page kanban-page">
+{% macro encabezado_orden(titulo, clave) %}
+<a class="ticket-sort-link{% if orden_actual == clave %} is-active{% endif %}"
+   href="{{ url_for('tickets.listar_tickets',
+                    sort=clave,
+                    direction='asc' if orden_actual != clave or direccion_actual == 'desc' else 'desc',
+                    **filtros_sin_orden) }}">
+    <span>{{ titulo }}</span>
+    {% if orden_actual == clave %}
+    <span class="ticket-sort-indicator" aria-label="Orden {{ direccion_actual }}">{{ '▲' if direccion_actual == 'asc' else '▼' }}</span>
+    {% else %}
+    <span class="ticket-sort-indicator ticket-sort-neutral" aria-hidden="true">⇅</span>
+    {% endif %}
+</a>
+{% endmacro %}
 
-    <!-- =====================================
-         ENCABEZADO
-    ====================================== -->
+<div class="tickets-page">
 
     <header class="tickets-header">
-
         <div>
-            <span class="ticket-eyebrow">GESTIÓN Y SEGUIMIENTO</span>
-
-            <h2>Gestión de tickets</h2>
-
-            <p>
-                Administra el flujo de trabajo. Arrastra las tarjetas
-                entre columnas para actualizar su estado.
-            </p>
-        </div>
-
-        <div class="tickets-header-actions">
-
-            <a class="tickets-action-secondary"
-               href="{{ url_for('tickets.listar_tickets') }}">
-                ← Volver al listado
-            </a>
-
+            <span class="ticket-eyebrow">CONSULTA Y SEGUIMIENTO</span>
+            <h2>Consultar tickets</h2>
+            <p>Consulta, filtra y da seguimiento a los tickets registrados.</p>
         </div>
 
     </header>
 
-
-    <!-- =====================================
-         ERRORES
-    ====================================== -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="tickets-errors {{ 'bulk-notification' if category == 'carga-masiva' else 'flash-notification' }}" role="status">
+            <p>{{ message }}</p>
+            {% if category == 'carga-masiva' %}
+            <button type="button" class="notification-dismiss">Limpiar</button>
+            {% endif %}
+        </div>
+        {% endfor %}
+        {% endif %}
+    {% endwith %}
 
     {% if errores %}
-
     <div class="tickets-errors" role="alert">
-
-        <strong>Se encontraron algunos problemas:</strong>
-
+        <strong>No se pudo completar la consulta:</strong>
         <ul>
             {% for error in errores %}
             <li>{{ error }}</li>
             {% endfor %}
         </ul>
-
     </div>
-
     {% endif %}
 
-
-    <!-- =====================================
-         FILTROS
-    ====================================== -->
-
     <section class="tickets-filter-card">
-
         <div class="tickets-section-heading">
-
             <div class="tickets-section-icon">⌕</div>
-
             <div>
                 <h3>Filtros de búsqueda</h3>
                 <p>Selecciona los criterios para consultar los tickets.</p>
             </div>
-
         </div>
 
-
-        <form class="tickets-filter-form" method="get">
-
+        <form class="tickets-filter-form" method="get"
+              action="{{ url_for('tickets.listar_tickets') }}">
+            <input type="hidden" name="sort" value="{{ orden_actual }}">
+            <input type="hidden" name="direction" value="{{ direccion_actual }}">
             <div class="tickets-filter-grid">
-
                 <div class="tickets-field">
-
-                    <label for="gestion_fecha_desde">
-                        Fecha desde
-                    </label>
-
-                    <input
-                        id="gestion_fecha_desde"
-                        name="fecha_desde"
-                        type="date"
-                        value="{{ valores_filtro.fecha_desde }}">
-
+                    <label for="fecha_desde">Fecha desde</label>
+                    <input id="fecha_desde" name="fecha_desde" type="date"
+                           value="{{ valores_filtro.fecha_desde }}">
                 </div>
 
-
                 <div class="tickets-field">
-
-                    <label for="gestion_fecha_hasta">
-                        Fecha hasta
-                    </label>
-
-                    <input
-                        id="gestion_fecha_hasta"
-                        name="fecha_hasta"
-                        type="date"
-                        value="{{ valores_filtro.fecha_hasta }}">
-
+                    <label for="fecha_hasta">Fecha hasta</label>
+                    <input id="fecha_hasta" name="fecha_hasta" type="date"
+                           value="{{ valores_filtro.fecha_hasta }}">
                 </div>
-
 
                 {% if current_user.EsAdministrador %}
-
                 <div class="tickets-field">
-
-                    <label for="gestion_empresa_id">
-                        Empresa
-                    </label>
-
-                    <select id="gestion_empresa_id" name="empresa_id">
-
+                    <label for="empresa_id">Empresa</label>
+                    <select
+                        id="empresa_id"
+                        name="empresa_id"
+                        data-user-select-id="usuario_id">
                         <option value="">Todas las empresas</option>
-
                         {% for empresa in empresas %}
-
-                        <option
-                            value="{{ empresa.IdEmpresa }}"
-                            {% if valores_filtro.empresa_id == empresa.IdEmpresa|string %}selected{% endif %}>
-
+                        <option value="{{ empresa.IdEmpresa }}"
+                                {% if valores_filtro.empresa_id == empresa.IdEmpresa|string %}selected{% endif %}>
                             {{ empresa.NombreEmpresa }}
-
                         </option>
-
                         {% endfor %}
-
                     </select>
-
                 </div>
-
-
-                <div class="tickets-field">
-
-                    <label for="gestion_usuario_id">
-                        Usuario
-                    </label>
-
-                    <select id="gestion_usuario_id" name="usuario_id">
-
-                        <option value="">Todos los usuarios</option>
-
-                        {% for usuario in usuarios %}
-
-                        <option
-                            value="{{ usuario.IdUsuario }}"
-                            {% if valores_filtro.usuario_id == usuario.IdUsuario|string %}selected{% endif %}>
-
-                            {{ usuario.Usuario }}
-
-                        </option>
-
-                        {% endfor %}
-
-                    </select>
-
-                </div>
-
                 {% endif %}
 
+                {% if current_user.EsAdministrador or current_user.EsCliente %}
+                <div class="tickets-field">
+                    <label for="usuario_id">Usuario</label>
+                    <select id="usuario_id" name="usuario_id">
+                        <option value="">Todos los usuarios</option>
+                        {% for usuario in usuarios %}
+                        <option
+                            value="{{ usuario.IdUsuario }}"
+                            data-empresa-id="{{ usuario.IdEmpresa or '' }}"
+                            {% if current_user.EsAdministrador and valores_filtro.empresa_id and usuario.IdEmpresa|string != valores_filtro.empresa_id %}hidden{% endif %}
+                                {% if valores_filtro.usuario_id == usuario.IdUsuario|string and (not current_user.EsAdministrador or not valores_filtro.empresa_id or usuario.IdEmpresa|string == valores_filtro.empresa_id) %}selected{% endif %}>
+                            {{ usuario.Usuario }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
 
                 <div class="tickets-field">
-
-                    <label for="gestion_tipo_ticket_id">
-                        Tipo de ticket
-                    </label>
-
-                    <select
-                        id="gestion_tipo_ticket_id"
-                        name="tipo_ticket_id">
-
-                        <option value="">Todos los tipos</option>
-
-                        {% for tipo in tipos_ticket %}
-
-                        <option
-                            value="{{ tipo.IdTipoTicket }}"
-                            {% if valores_filtro.tipo_ticket_id == tipo.IdTipoTicket|string %}selected{% endif %}>
-
-                            {{ tipo.NombreTipo }}
-
+                    <label for="estado">Estado</label>
+                    <select id="estado" name="estado">
+                        <option value="">Todos los estados</option>
+                        {% for estado in estados %}
+                        <option value="{{ estado }}"
+                                {% if valores_filtro.estado == estado %}selected{% endif %}>
+                            {{ estado }}
                         </option>
-
                         {% endfor %}
-
                     </select>
-
                 </div>
 
+                <div class="tickets-field">
+                    <label for="tipo_ticket_id">Tipo de ticket</label>
+                    <select id="tipo_ticket_id" name="tipo_ticket_id">
+                        <option value="">Todos los tipos</option>
+                        {% for tipo in tipos_ticket %}
+                        <option value="{{ tipo.IdTipoTicket }}"
+                                {% if valores_filtro.tipo_ticket_id == tipo.IdTipoTicket|string %}selected{% endif %}>
+                            {{ tipo.NombreTipo }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
             </div>
-
 
             <div class="tickets-filter-actions">
-
                 <span class="tickets-filter-note">
-                    Puedes combinar varios criterios de búsqueda.
+                  
                 </span>
-
                 <div>
-
                     <a class="tickets-clear-button"
-                       href="{{ url_for('tickets.gestion_tickets') }}">
+                       href="{{ url_for('tickets.listar_tickets') }}">
                         Limpiar
                     </a>
-
-                    <button type="submit"
-                            class="tickets-search-button">
+                    <button class="tickets-search-button" type="submit">
                         <span>⌕</span> Aplicar filtros
                     </button>
-
                 </div>
-
             </div>
-
         </form>
-
     </section>
 
+    {% if (current_user.EsAdministrador or current_user.EsCliente) and not errores %}
+    <section class="tickets-export-bar">
+        <div>
+            <strong>Exportar resultados</strong>
 
-    <!-- =====================================
-         RESUMEN DEL TABLERO
-    ====================================== -->
+        </div>
+        <div class="tickets-export-actions">
+            <a class="export-excel" href="{{ exportar_excel_url }}">Excel</a>
+            <a class="export-csv" href="{{ exportar_csv_url }}">CSV</a>
+        </div>
+    </section>
+    {% endif %}
 
-    <section class="kanban-resumen">
-
-        <div class="kanban-resumen-item">
-
-            <span class="kanban-resumen-icon abierto">▤</span>
-
+    <section class="tickets-results-card">
+        <div class="tickets-results-heading">
             <div>
-                <small>Abiertos</small>
-                <strong id="total-abiertos">
-                    {{ tickets|selectattr('Estado', 'equalto', 'Abierto')|list|length }}
-                </strong>
+                <h3>Resultados</h3>
+
             </div>
-
+            {% if paginacion %}
+            <span class="tickets-count">{{ paginacion.total }} tickets</span>
+            {% endif %}
         </div>
 
+        {% if tickets %}
+        <div class="tickets-table-wrapper">
+            <table class="tickets-data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">{{ encabezado_orden('N.º', 'id') }}</th>
+                        {% if current_user.EsAdministrador or current_user.EsCliente %}
+                        <th scope="col">{{ encabezado_orden('Usuario', 'usuario') }}</th>
+                        {% endif %}
+                        {% if current_user.EsAdministrador %}
+                        <th scope="col">{{ encabezado_orden('Empresa', 'empresa') }}</th>
+                        {% endif %}
+                        <th scope="col">{{ encabezado_orden('Título', 'titulo') }}</th>
+                        <th scope="col">{{ encabezado_orden('Descripción', 'descripcion') }}</th>
+                        <th scope="col">{{ encabezado_orden('Tipo', 'tipo') }}</th>
+                        <th scope="col">{{ encabezado_orden('Apertura', 'apertura') }}</th>
+                        <th scope="col">{{ encabezado_orden('Cierre', 'cierre') }}</th>
+                        <th scope="col">{{ encabezado_orden('Estado', 'estado') }}</th>
 
-        <div class="kanban-resumen-item">
-
-            <span class="kanban-resumen-icon progreso">◷</span>
-
-            <div>
-                <small>En progreso</small>
-                <strong id="total-progreso">
-                    {{ tickets|selectattr('Estado', 'equalto', 'En Progreso')|list|length }}
-                </strong>
-            </div>
-
+                        {# Columna con el tiempo restante del SLA y su estado de semáforo. #}
+                        <th scope="col">SLA restante</th>
+                        <th scope="col">{{ encabezado_orden('Total HH', 'total_hh') }}</th>
+                        {% if not current_user.EsAdministrador and not current_user.EsCliente %}
+                        <th scope="col">Acción</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ticket in tickets %}
+                    <tr>
+                        <td class="ticket-number">#{{ ticket.IdTicket }}</td>
+                        {% if current_user.EsAdministrador or current_user.EsCliente %}
+                        <td>{{ ticket.usuario_creacion.Usuario if ticket.usuario_creacion else 'Sin usuario' }}</td>
+                        {% endif %}
+                        {% if current_user.EsAdministrador %}
+                        <td>{{ ticket.usuario_creacion.empresa.NombreEmpresa if ticket.usuario_creacion and ticket.usuario_creacion.empresa else 'Sin empresa' }}</td>
+                        {% endif %}
+                        <td class="ticket-title-cell">
+                            <strong>{{ ticket.Titulo }}</strong>
+                        </td>
+                        <td class="ticket-description-cell">
+                            {{ ticket.Descripcion or 'Sin descripción' }}
+                        </td>
+                        <td>{{ ticket.tipo_ticket.NombreTipo if ticket.tipo_ticket else 'Sin tipo' }}</td>
+                        <td class="ticket-date-cell">
+                            {{ ticket.FechaApertura.strftime('%d/%m/%Y') if ticket.FechaApertura else 'Sin fecha' }}
+                        </td>
+                        <td class="ticket-date-cell">
+                            {{ ticket.FechaCierre.strftime('%d/%m/%Y') if ticket.FechaCierre else 'Sin fecha' }}
+                        </td>
+                        <td>
+                            {% if ticket.Estado == 'Abierto' %}
+                            <span class="ticket-status status-open"><span class="status-dot"></span>{{ ticket.Estado }}</span>
+                            {% elif ticket.Estado == 'En Progreso' %}
+                            <span class="ticket-status status-progress"><span class="status-dot"></span>{{ ticket.Estado }}</span>
+                            {% elif ticket.Estado == 'Cerrado' %}
+                            <span class="ticket-status status-closed"><span class="status-dot"></span>{{ ticket.Estado }}</span>
+                            {% else %}
+                            <span class="ticket-status status-default"><span class="status-dot"></span>{{ ticket.Estado }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {# Pasa al contador el plazo efectivo, estado, horario, umbrales y hora local del servidor. #}
+                            {% set sla_config = ticket.sla_config %}
+                            {% set sla_datos = datos_sla_por_ticket[ticket.IdTicket] %}
+                            <span class="sla-countdown sla-neutral"
+                              data-estado="{{ ticket.Estado }}"
+                              data-tiene-sla="{{ 'true' if sla_config else 'false' }}"
+                              data-fecha-en-progreso="{{ (ticket.FechaEnProgreso.timestamp() * 1000)|int if ticket.FechaEnProgreso else '' }}"
+                              data-minutos-sla="{{ sla_config.TiempoRespuestaMinutos if sla_config else '' }}"
+                              data-segundos-restantes="{{ sla_datos.segundos_restantes if sla_datos.segundos_restantes is not none else '' }}"
+                              data-sla-en-horario="{{ 'true' if sla_datos.sla_en_horario else 'false' }}"
+                              data-es24x7="{{ 'true' if sla_config and sla_config.Es24x7 else 'false' }}"
+                              data-lunes-jueves-activo="{{ 'true' if sla_config and sla_config.LunesJuevesActivo else 'false' }}"
+                              data-lunes-jueves-hora-inicio="{{ sla_config.LunesJuevesHoraInicio if sla_config else '09:00' }}"
+                              data-lunes-jueves-hora-fin="{{ sla_config.LunesJuevesHoraFin if sla_config else '18:00' }}"
+                              data-viernes-activo="{{ 'true' if sla_config and sla_config.ViernesActivo else 'false' }}"
+                              data-viernes-hora-inicio="{{ sla_config.ViernesHoraInicio if sla_config else '09:00' }}"
+                              data-viernes-hora-fin="{{ sla_config.ViernesHoraFin if sla_config else '18:00' }}"
+                              data-pct-verde="{{ sla_config.PorcentajeVerde if sla_config else 70 }}"
+                              data-pct-amarillo="{{ sla_config.PorcentajeAmarillo if sla_config else 30 }}"
+                              data-server-now="{{ server_now_epoch_ms }}"
+                              data-server-now-local="{{ server_now_local }}">
+                            {% if not sla_config %}Sin SLA
+                            {% elif ticket.Estado == 'Abierto' %}Sin iniciar
+                            {% elif ticket.Estado == 'Cerrado' %}Finalizado
+                            {% elif ticket.Estado == 'En Progreso' and not ticket.FechaEnProgreso %}Sin fecha de inicio
+                            {% elif ticket.Estado == 'En Progreso' and not sla_config.TiempoRespuestaMinutos %}SLA sin duración
+                            {% elif ticket.Estado == 'En Progreso' %}Calculando…
+                            {% else %}{{ ticket.Estado }}{% endif %}
+                            </span>
+                        </td>
+                        <td>{{ ticket.TotalHH }}</td>
+                        {% if not current_user.EsAdministrador and not current_user.EsCliente %}
+                        <td>
+                            {% if ticket.UsuarioCreacion == current_user.IdUsuario and ticket.Estado in ('Abierto', 'En Progreso') %}
+                            <a class="ticket-edit-button"
+                               href="{{ url_for('tickets.editar_ticket', ticket_id=ticket.IdTicket) }}">
+                                Editar
+                            </a>
+                            {% else %}
+                            <span class="ticket-no-action">—</span>
+                            {% endif %}
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
-
-
-        <div class="kanban-resumen-item">
-
-            <span class="kanban-resumen-icon cerrado">✓</span>
-
-            <div>
-                <small>Cerrados</small>
-                <strong id="total-cerrados">
-                    {{ tickets|selectattr('Estado', 'equalto', 'Cerrado')|list|length }}
-                </strong>
-            </div>
-
+        {% else %}
+        <div class="tickets-empty">
+            <div class="tickets-empty-icon">▤</div>
+            <h3>No hay tickets para mostrar</h3>
+            <p>Prueba con otros filtros o registra un nuevo ticket.</p>
+            {% if not current_user.EsAdministrador and not current_user.EsCliente %}
+            <a class="tickets-action-secondary"
+               href="{{ url_for('tickets.nuevo_ticket') }}">
+                Crear ticket
+            </a>
+            {% endif %}
         </div>
-
-
-        <div class="kanban-resumen-total">
-
-            <span>Total de tickets</span>
-
-            <strong>{{ tickets|length }}</strong>
-
-        </div>
-
+        {% endif %}
     </section>
 
-
-    <!-- =====================================
-         TABLERO KANBAN
-    ====================================== -->
-
-    <div class="kanban"
-         aria-label="Tablero de gestión de tickets">
-
-        {% for estado in ('Abierto', 'En Progreso', 'Cerrado') %}
-
-        <section class="kanban-columna kanban-{{ estado|lower|replace(' ', '-') }}"
-                 data-estado="{{ estado }}"
-                 aria-label="Tickets {{ estado }}">
-
-            <!-- CABECERA DE COLUMNA -->
-
-            <header class="kanban-columna-cabecera">
-
-                <div class="kanban-titulo-columna">
-
-                    {% if estado == 'Abierto' %}
-                    <span class="kanban-estado-icon abierto">▤</span>
-                    {% elif estado == 'En Progreso' %}
-                    <span class="kanban-estado-icon progreso">◷</span>
+    {% if paginacion and paginacion.total %}
+    <nav class="tickets-pagination" aria-label="Paginación de tickets">
+        <div class="pagination-summary">
+            Página {{ paginacion.page }} de {{ paginacion.pages }}
+            <span>·</span>
+            {{ paginacion.total }} tickets
+        </div>
+        <div class="pagination-links">
+            {% if paginacion.has_prev %}
+            <a href="{{ url_for('tickets.listar_tickets', page=paginacion.prev_num, **filtros_enlace) }}">Anterior</a>
+            {% endif %}
+            {% for numero in paginacion.iter_pages(left_edge=1, left_current=2, right_current=2, right_edge=1) %}
+                {% if numero %}
+                    {% if numero == paginacion.page %}
+                    <span class="pagination-current" aria-current="page">{{ numero }}</span>
                     {% else %}
-                    <span class="kanban-estado-icon cerrado">✓</span>
+                    <a href="{{ url_for('tickets.listar_tickets', page=numero, **filtros_enlace) }}">{{ numero }}</a>
                     {% endif %}
-
-                    <h3>{{ estado }}</h3>
-
-                </div>
-
-                <span class="kanban-contador">
-                    {{ tickets|selectattr('Estado', 'equalto', estado)|list|length }}
-                </span>
-
-            </header>
-
-
-            <!-- TARJETAS -->
-
-            <div class="kanban-tarjetas">
-
-                {% for ticket in tickets if ticket.Estado == estado %}
-
-                <article class="kanban-tarjeta"
-                         draggable="true"
-                         data-ticket-id="{{ ticket.IdTicket }}"
-                         data-estado="{{ estado }}">
-
-                    <!-- IDENTIFICACIÓN -->
-
-                    <div class="kanban-tarjeta-top">
-
-                        <span class="kanban-ticket-id">
-                            #{{ ticket.IdTicket }}
-                        </span>
-
-                        <span class="kanban-arrastrar"
-                              title="Arrastrar ticket">
-                            ⠿
-                        </span>
-
-                    </div>
-
-
-                    <!-- TÍTULO -->
-
-                    <div class="kanban-tarjeta-titulo">
-
-                        <strong>{{ ticket.Titulo }}</strong>
-
-                    </div>
-
-
-                    <!-- DESCRIPCIÓN -->
-
-                    <div class="kanban-descripcion">
-                        {{ ticket.Descripcion or 'Sin descripción' }}
-                    </div>
-
-
-                    <!-- DETALLES -->
-
-                    <dl class="kanban-detalles">
-
-                        <div>
-                            <dt>Tipo</dt>
-                            <dd>
-                                {{ ticket.tipo_ticket.NombreTipo
-                                   if ticket.tipo_ticket
-                                   else 'Sin tipo' }}
-                            </dd>
-                        </div>
-
-                        <div>
-                            <dt>Apertura</dt>
-                            <dd>
-                                {{ ticket.FechaApertura.strftime('%d/%m/%Y')
-                                   if ticket.FechaApertura
-                                   else 'Sin fecha' }}
-                            </dd>
-                        </div>
-
-                        <div>
-                            <dt>Cierre</dt>
-                            <dd class="kanban-cierre">
-                                {{ ticket.FechaCierre.strftime('%d/%m/%Y')
-                                   if ticket.FechaCierre
-                                   else 'Sin fecha' }}
-                            </dd>
-                        </div>
-
-                        <div>
-                            <dt>Total HH</dt>
-                            <dd>{{ ticket.TotalHH }}</dd>
-                        </div>
-
-                    </dl>
-
-                </article>
-
-                {% endfor %}
-
-            </div>
-
-            <!-- ZONA VACÍA -->
-
-            <div class="kanban-vacio">
-                Arrastra un ticket aquí
-            </div>
-
-        </section>
-
-        {% endfor %}
-
-    </div>
+                {% else %}
+                <span class="pagination-separator">...</span>
+                {% endif %}
+            {% endfor %}
+            {% if paginacion.has_next %}
+            <a href="{{ url_for('tickets.listar_tickets', page=paginacion.next_num, **filtros_enlace) }}">Siguiente</a>
+            {% endif %}
+        </div>
+    </nav>
+    {% endif %}
 
 </div>
 
-
-<!-- =====================================
-     JAVASCRIPT KANBAN
-====================================== -->
-
 <script>
+(function () {
+    const claveScroll = "tickets-sort-scroll";
 
-document.addEventListener("DOMContentLoaded", () => {
-
-    const columnas = document.querySelectorAll(".kanban-columna");
-
-    let tarjetaArrastrada = null;
-    let estadoOriginal = null;
-
-
-    // ACTUALIZAR CONTADORES
-
-    function actualizarContadores() {
-
-        columnas.forEach(columna => {
-
-            const estado = columna.dataset.estado;
-
-            const cantidad = columna.querySelectorAll(
-                ".kanban-tarjeta"
-            ).length;
-
-            columna.querySelector(".kanban-contador").textContent = cantidad;
-
-            const resumen = {
-                "Abierto": "total-abiertos",
-                "En Progreso": "total-progreso",
-                "Cerrado": "total-cerrados"
-            };
-
-            document.getElementById(resumen[estado]).textContent = cantidad;
-
+    document.querySelectorAll(".ticket-sort-link").forEach(function (enlace) {
+        enlace.addEventListener("click", function () {
+            sessionStorage.setItem(claveScroll, JSON.stringify({
+                x: window.scrollX,
+                y: window.scrollY
+            }));
         });
+    });
 
+    const restaurarScroll = function () {
+        const posicionGuardada = sessionStorage.getItem(claveScroll);
+        if (!posicionGuardada) {
+            return;
+        }
+
+        sessionStorage.removeItem(claveScroll);
+        let posicion;
+        try {
+            posicion = JSON.parse(posicionGuardada);
+        } catch (error) {
+            return;
+        }
+
+        window.requestAnimationFrame(function () {
+            window.scrollTo({
+                left: posicion.x || 0,
+                top: posicion.y || 0,
+                behavior: "auto"
+            });
+        });
+    };
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", restaurarScroll);
+    } else {
+        restaurarScroll();
     }
 
-
-    // INICIAR ARRASTRE
-
-    document.querySelectorAll(".kanban-tarjeta").forEach(tarjeta => {
-
-        tarjeta.addEventListener("dragstart", event => {
-
-            tarjetaArrastrada = tarjeta;
-
-            estadoOriginal = tarjeta.dataset.estado;
-
-            tarjeta.classList.add("arrastrando");
-
-            event.dataTransfer.effectAllowed = "move";
-
-            event.dataTransfer.setData(
-                "text/plain",
-                tarjeta.dataset.ticketId
-            );
-
-        });
-
-
-        tarjeta.addEventListener("dragend", () => {
-
-            tarjeta.classList.remove("arrastrando");
-
-            columnas.forEach(columna => {
-                columna.classList.remove("arrastre-activo");
-            });
-
-            tarjetaArrastrada = null;
-            estadoOriginal = null;
-
-        });
-
+    window.addEventListener("pageshow", function () {
+        restaurarScroll();
     });
-
-
-    // CONFIGURAR COLUMNAS
-
-    columnas.forEach(columna => {
-
-        columna.addEventListener("dragover", event => {
-
-            event.preventDefault();
-
-            event.dataTransfer.dropEffect = "move";
-
-            columna.classList.add("arrastre-activo");
-
-        });
-
-
-        columna.addEventListener("dragleave", event => {
-
-            if (!columna.contains(event.relatedTarget)) {
-                columna.classList.remove("arrastre-activo");
-            }
-
-        });
-
-
-        // SOLTAR TARJETA
-
-        columna.addEventListener("drop", async event => {
-
-            event.preventDefault();
-
-            columna.classList.remove("arrastre-activo");
-
-            if (!tarjetaArrastrada) return;
-
-            const nuevoEstado = columna.dataset.estado;
-
-            if (nuevoEstado === estadoOriginal) return;
-
-
-            const tarjeta = tarjetaArrastrada;
-
-            const estadoAnterior = estadoOriginal;
-
-            const columnaOriginal = [...columnas].find(
-                item => item.dataset.estado === estadoAnterior
-            );
-
-            const contenedorOriginal = columnaOriginal.querySelector(
-                ".kanban-tarjetas"
-            );
-
-            const contenedorNuevo = columna.querySelector(
-                ".kanban-tarjetas"
-            );
-
-
-            // ACTUALIZACIÓN VISUAL OPTIMISTA
-
-            contenedorNuevo.appendChild(tarjeta);
-
-            tarjeta.dataset.estado = nuevoEstado;
-
-            actualizarContadores();
-
-
-            // ACTUALIZAR EN SERVIDOR
-
-            try {
-
-                const respuesta = await fetch(
-                    `/ticket/${tarjeta.dataset.ticketId}/estado`,
-                    {
-                        method: "POST",
-
-                        headers: {
-                            "Content-Type": "application/json"
-                        },
-
-                        body: JSON.stringify({
-                            estado: nuevoEstado
-                        })
-                    }
-                );
-
-
-                const datos = await respuesta.json();
-
-                if (!respuesta.ok || !datos.success) {
-
-                    throw new Error(
-                        datos.mensaje || "No se pudo guardar el estado."
-                    );
-
-                }
-
-
-                // ACTUALIZAR FECHA DE CIERRE
-
-                tarjeta.querySelector(
-                    ".kanban-cierre"
-                ).textContent = datos.fecha_cierre || "Sin fecha";
-
-
-                // CONFIRMACIÓN VISUAL
-
-                tarjeta.classList.add("kanban-actualizado");
-
-                setTimeout(() => {
-                    tarjeta.classList.remove("kanban-actualizado");
-                }, 1000);
-
-
-            } catch (error) {
-
-                // REVERTIR CAMBIO SI FALLA EL SERVIDOR
-
-                contenedorOriginal.appendChild(tarjeta);
-
-                tarjeta.dataset.estado = estadoAnterior;
-
-                actualizarContadores();
-
-                window.alert(error.message);
-
-            }
-
-        });
-
-    });
-
-
-    actualizarContadores();
-
-});
-
+})();
 </script>
+<script src="{{ url_for('static', filename='js/ticket_user_filter.js') }}"></script>
+{# Inicia la actualización en vivo de los contadores SLA del listado. #}
+<script src="{{ url_for('static', filename='js/sla_contador.js') }}"></script>
 
 {% endblock %}

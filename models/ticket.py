@@ -39,6 +39,28 @@ class Ticket(db.Model):
         nullable=False
     )
 
+    IdSlaConfig = db.Column(
+        db.Integer,
+        db.ForeignKey("SlaConfig.IdSlaConfig"),
+        nullable=True
+    )
+
+    TipoSla = db.Column(db.String(10), nullable=True)
+
+    TiempoRespuestaMinutos = db.Column(db.Integer, nullable=True)
+
+    FechaEnProgreso = db.Column(
+        db.DateTime,
+        nullable=True,
+        default=None
+    )
+
+    AvisoSlaEnviado = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=False
+    )
+
     UsuarioCreacion = db.Column(
         db.Integer,
         db.ForeignKey(
@@ -55,3 +77,5 @@ class Ticket(db.Model):
         "TipoTicket",
         foreign_keys=[IdTipoTicket]
     )
+
+    sla_config = db.relationship("SlaConfig", foreign_keys=[IdSlaConfig])

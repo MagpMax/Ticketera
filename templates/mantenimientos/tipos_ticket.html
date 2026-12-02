@@ -21,17 +21,13 @@
                 <span>＋</span> Crear tipo
             </a>
 
-            <a class="usuarios-btn usuarios-btn-secondary"
-               href="{{ url_for('maintenance.index') }}">
-                ← Volver
-            </a>
         </div>
     </div>
 
     <!-- Mensajes -->
     {% with mensajes = get_flashed_messages(with_categories=true) %}
         {% for categoria, mensaje in mensajes %}
-            <div class="usuarios-alert {{ categoria }}">
+            <div class="usuarios-alert flash-notification {{ categoria }}">
                 {{ mensaje }}
             </div>
         {% endfor %}
@@ -43,7 +39,7 @@
 
         <div>
             <strong>Tipos de ticket registrados</strong>
-            <span>Administración de categorías de atención</span>
+
         </div>
 
         <div class="usuarios-summary-count">
@@ -57,7 +53,7 @@
         <div class="usuarios-table-heading">
             <div>
                 <h3>Listado de tipos de ticket</h3>
-                <p>Tipos disponibles para la clasificación de solicitudes.</p>
+
             </div>
 
             <span class="usuarios-table-label">CATEGORÍAS</span>

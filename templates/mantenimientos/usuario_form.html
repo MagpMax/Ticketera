@@ -24,12 +24,6 @@
             </p>
         </div>
 
-        <div class="usuarios-actions">
-            <a class="usuarios-btn usuarios-btn-secondary"
-               href="{{ url_for('maintenance.usuarios') }}">
-                ← Volver a usuarios
-            </a>
-        </div>
     </div>
 
     <!-- Errores de validación -->
@@ -54,7 +48,7 @@
 
                 <div>
                     <h3>Información del usuario</h3>
-                    <p>Datos personales y credenciales de identificación.</p>
+
                 </div>
             </div>
 
@@ -62,7 +56,7 @@
 
                 <div class="usuario-form-field">
                     <label for="usuario">
-                        Nombre de usuario <span class="required">*</span>
+                        ID de usuario <span class="required">*</span>
                     </label>
 
                     <input
@@ -118,7 +112,7 @@
 
                 <div>
                     <h3>Asignación organizacional</h3>
-                    <p>Define el perfil de acceso y la estructura a la que pertenece.</p>
+
                 </div>
             </div>
 
@@ -141,7 +135,7 @@
                         {% endfor %}
                     </select>
 
-                    <small>Determina los permisos y funcionalidades disponibles.</small>
+
                 </div>
 
                 <div class="usuario-form-field">
@@ -161,7 +155,7 @@
                         {% endfor %}
                     </select>
 
-                    <small>Empresa a la que estará asociado el usuario.</small>
+
                 </div>
 
                 <div class="usuario-form-field usuario-field-full">
@@ -180,7 +174,6 @@
                         <option value="">Selecciona primero una empresa</option>
                     </select>
 
-                    <small>Los grupos disponibles dependen de la empresa seleccionada.</small>
                 </div>
 
             </div>
@@ -244,6 +237,28 @@
                     <span class="usuario-active-label">
                         Usuario activo
                     </span>
+                </div>
+
+                <div class="usuario-active-control">
+                    <div>
+                        <strong>Listas desplegables</strong>
+                        <span>Permite seleccionar este usuario en filtros y otros formularios.</span>
+                    </div>
+
+                    <label class="usuario-switch">
+                        <input
+                            id="mostrar_en_listas"
+                            type="checkbox"
+                            name="mostrar_en_listas"
+                            aria-label="Mostrar usuario en listas desplegables"
+                            {% if valores.mostrar_en_listas %}checked{% endif %}>
+
+                        <span class="usuario-switch-slider"></span>
+                    </label>
+
+                    <label class="usuario-active-label" for="mostrar_en_listas">
+                        Mostrar en listas
+                    </label>
                 </div>
 
             </div>

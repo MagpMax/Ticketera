@@ -1,29 +1,18 @@
 {% extends 'base.html' %}
-{% block container_class %}contenedor-tickets{% endblock %}
+{% block title %}Ingreso masivo de tickets | Registro de Actividades{% endblock %}
 {% block content %}
-<div class="encabezado-tickets">
+<div class="ticket-page carga-masiva-page">
+<div class="ticket-page-header">
     <div>
+        <span class="ticket-eyebrow">REGISTRO DE ACTIVIDADES</span>
         <h2>Ingreso masivo de tickets</h2>
         <p>Pega filas copiadas desde Excel o completa las celdas directamente.</p>
     </div>
-    <div class="acciones-pagina">
-        <a class="boton-secundario" href="{{ url_for('tickets.nuevo_ticket') }}">Volver al ingreso individual</a>
-        {% if current_user.EsUsuario %}
-        <a class="boton-secundario" href="{{ url_for('tickets.listar_tickets') }}">Volver</a>
-        {% else %}
-        <a class="boton-secundario" href="{{ url_for('home.menu') }}">Volver al menú</a>
-        {% endif %}
-    </div>
 </div>
 
+<section class="ticket-form-card carga-masiva-card">
 <p class="instrucciones-carga">
-    Orden de columnas: Fecha apertura, Fecha cierre, Título, Descripción,
-    Total HH, Tipo y Estado. Las fechas aceptan AAAA-MM-DD o DD/MM/AAAA; estado:
-    Abierto, En Progreso o Cerrado (sin distinción de mayúsculas/minúsculas).
-    El tipo también se puede pegar sin distinguir mayúsculas/minúsculas.
-    La fecha de cierre puede quedar vacía para estados Abierto o En Progreso.
-</p>
-
+    El orden de las columnas a pegar debe ser el mismo que se presenta en la grilla.
 <div id="resultadoCarga" class="resultado-lote" role="status" aria-live="polite" hidden></div>
 
 <div class="acciones-carga-masiva">
@@ -42,14 +31,18 @@
                 <th scope="col">Descripción</th>
                 <th scope="col">Total HH</th>
                 <th scope="col">Tipo</th>
+                <th scope="col">SLA aplicable</th>
                 <th scope="col">Estado</th>
             </tr>
         </thead>
         <tbody id="filasTickets"></tbody>
     </table>
 </div>
+</section>
+</div>
 
 <script>
+
 const camposTicket = [
     { nombre: "fecha_apertura", etiqueta: "Fecha apertura", maxLength: 10 },
     { nombre: "fecha_cierre", etiqueta: "Fecha cierre", maxLength: 10 },
@@ -60,6 +53,11 @@ const camposTicket = [
         nombre: "tipo_ticket",
         etiqueta: "Tipo",
         opciones: {{ tipos_ticket | map(attribute="NombreTipo") | list | tojson }}
+    },
+    {
+        nombre: "sla_display",
+        etiqueta: "SLA aplicable",
+        display: true
     },
     {
         nombre: "estado",
@@ -82,20 +80,23 @@ function agregarFila(valores = []) {
     camposTicket.forEach((campo, indice) => {
         const celda = fila.insertCell();
         celda.dataset.label = campo.etiqueta;
-        const control = campo.opciones
+        const control = campo.display
+            ? document.createElement("output")
+            : campo.opciones
             ? document.createElement("select")
             : document.createElement("input");
-        control.dataset.campo = campo.nombre;
+        if (!campo.display) control.dataset.campo = campo.nombre;
+        else control.textContent = "Selecciona un tipo";
         control.setAttribute("aria-label", campo.etiqueta);
         if (campo.opciones) {
             const opcionInicial = document.createElement("option");
             opcionInicial.value = "";
-            opcionInicial.textContent = "Seleccionar...";
+            opcionInicial.textContent = campo.opcionVacia || "Seleccionar...";
             control.appendChild(opcionInicial);
             campo.opciones.forEach((opcion) => {
                 const elementoOpcion = document.createElement("option");
-                elementoOpcion.value = opcion;
-                elementoOpcion.textContent = opcion;
+                elementoOpcion.value = Array.isArray(opcion) ? opcion[0] : opcion;
+                elementoOpcion.textContent = Array.isArray(opcion) ? opcion[1] : opcion;
                 control.appendChild(elementoOpcion);
             });
         } else {
@@ -105,7 +106,9 @@ function agregarFila(valores = []) {
                 control.maxLength = campo.maxLength;
             }
         }
-        control.value = valores[indice] || "";
+        control.value = valores[indice] || (
+            campo.nombre === "estado" ? "Abierto" : ""
+        );
         control.addEventListener("input", actualizarNumerosFila);
         control.addEventListener("change", () => {
             delete control.dataset.valorPegadoInvalido;
@@ -113,6 +116,18 @@ function agregarFila(valores = []) {
             control.removeAttribute("title");
             actualizarNumerosFila();
         });
+        if (campo.nombre === "tipo_ticket") {
+            control.addEventListener("change", async () => {
+                const salida = fila.cells[indice + 2].querySelector("output");
+                if (!control.value) { salida.textContent = "Selecciona un tipo"; return; }
+                salida.textContent = "Buscando…";
+                try {
+                    const url = `{{ url_for('tickets.sla_resuelto') }}?tipo_ticket=${encodeURIComponent(control.value)}`;
+                    const response = await fetch(url);
+                    salida.textContent = (await response.json()).mensaje;
+                } catch (_) { salida.textContent = "No se pudo consultar el SLA."; }
+            });
+        }
         celda.appendChild(control);
     });
     actualizarNumerosFila();
@@ -122,10 +137,18 @@ function actualizarNumerosFila() {
     Array.from(cuerpoTabla.rows).forEach((fila, indice) => {
         const tieneDatos = Array.from(
             fila.querySelectorAll("[data-campo]")
-        ).some((control) => (
-            control.value.trim() !== ""
-            || control.dataset.valorPegadoInvalido
-        ));
+        ).some((control) => {
+            if (
+                control.dataset.campo === "estado"
+                && control.value === "Abierto"
+            ) {
+                return Boolean(control.dataset.valorPegadoInvalido);
+            }
+            return (
+                control.value.trim() !== ""
+                || control.dataset.valorPegadoInvalido
+            );
+        });
         fila.cells[0].textContent = tieneDatos ? String(indice + 1) : "";
     });
 }
@@ -196,14 +219,28 @@ function aplicarValorPegado(control, valor) {
     }
 
     const valorNormalizado = valor.trim();
+    if (!valorNormalizado) {
+        control.value = control.dataset.campo === "estado" ? "Abierto" : "";
+        delete control.dataset.valorPegadoInvalido;
+        control.removeAttribute("aria-invalid");
+        control.removeAttribute("title");
+        return;
+    }
+
     const opcion = Array.from(control.options).find(
-        (elemento) => elemento.value.toLowerCase() === valorNormalizado.toLowerCase()
+        (elemento) => (
+            elemento.value.toLowerCase() === valorNormalizado.toLowerCase()
+            || elemento.textContent.toLowerCase() === valorNormalizado.toLowerCase()
+        )
     );
     if (opcion) {
         control.value = opcion.value;
         delete control.dataset.valorPegadoInvalido;
         control.removeAttribute("aria-invalid");
         control.removeAttribute("title");
+        if (control.dataset.campo === "tipo_ticket") {
+            control.dispatchEvent(new Event("change", { bubbles: true }));
+        }
     } else {
         control.value = "";
         control.dataset.valorPegadoInvalido = valorNormalizado;
@@ -229,6 +266,15 @@ function mostrarResultado(datos, correcto) {
             lista.appendChild(item);
         });
         resultado.appendChild(lista);
+    }
+    if (datos.avisos && datos.avisos.length) {
+        const listaAvisos = document.createElement("ul");
+        datos.avisos.forEach((aviso) => {
+            const item = document.createElement("li");
+            item.textContent = aviso;
+            listaAvisos.appendChild(item);
+        });
+        resultado.appendChild(listaAvisos);
     }
     const botonLimpiar = document.createElement("button");
     botonLimpiar.type = "button";
@@ -269,10 +315,9 @@ botonGuardar.addEventListener("click", async () => {
         const datos = await respuesta.json();
         mostrarResultado(datos, respuesta.ok && datos.success);
         if (respuesta.ok && datos.success) {
-            cuerpoTabla.replaceChildren();
-            for (let fila = 0; fila < 5; fila += 1) {
-                agregarFila();
-            }
+            window.setTimeout(() => {
+                window.location.assign("{{ url_for('tickets.listar_tickets') }}");
+            }, 1800);
         }
     } catch (error) {
         mostrarResultado({

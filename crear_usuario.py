@@ -9,7 +9,7 @@ from models.user import User
 
 
 def crear_usuario():
-    usuario = input("Nombre de usuario: ").strip()
+    usuario = input("ID de usuario: ").strip()
     nombre = input("Nombre completo: ").strip()
     correo = input("Correo: ").strip()
 

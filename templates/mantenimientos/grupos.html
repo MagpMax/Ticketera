@@ -21,17 +21,13 @@
                 <span>＋</span> Crear grupo
             </a>
 
-            <a class="usuarios-btn usuarios-btn-secondary"
-               href="{{ url_for('maintenance.index') }}">
-                ← Volver
-            </a>
         </div>
     </div>
 
     <!-- Mensajes -->
     {% with mensajes = get_flashed_messages(with_categories=true) %}
         {% for categoria, mensaje in mensajes %}
-            <div class="usuarios-alert {{ categoria }}">
+            <div class="usuarios-alert flash-notification {{ categoria }}">
                 {{ mensaje }}
             </div>
         {% endfor %}
@@ -43,7 +39,7 @@
 
         <div>
             <strong>Grupos registrados</strong>
-            <span>Administración de grupos y empresas asociadas</span>
+
         </div>
 
         <div class="usuarios-summary-count">
@@ -57,7 +53,7 @@
         <div class="usuarios-table-heading">
             <div>
                 <h3>Listado de grupos de trabajo</h3>
-                <p>Grupos disponibles y sus empresas asociadas.</p>
+
             </div>
 
             <span class="usuarios-table-label">GRUPOS</span>

@@ -43,6 +43,13 @@ class User(UserMixin, db.Model):
         default=True
     )
 
+    MostrarEnListas = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default="1"
+    )
+
     IdPerfil = db.Column(
         db.Integer,
         db.ForeignKey("Perfiles.IdPerfil")
@@ -70,7 +77,14 @@ class User(UserMixin, db.Model):
     def EsUsuario(self):
         return bool(
             self.perfil
-            and self.perfil.NombrePerfil.casefold() == "usuario"
+            and self.perfil.NombrePerfil.casefold() in {"usuario", "colaborador"}
+        )
+
+    @property
+    def EsCliente(self):
+        return bool(
+            self.perfil
+            and self.perfil.NombrePerfil.casefold() == "cliente"
         )
 
     def get_id(self):

@@ -1,0 +1,373 @@
+
+/* =========================================================
+   TICKETERABENIS - CABECERA COMPLETA EN UNA SOLA FILA
+========================================================= */
+
+.internal-topbar {
+    display: grid !important;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 65px;
+    padding: 6px 12px;
+    margin: 0 0 20px;
+    box-sizing: border-box;
+    background: #fff !important;
+    border: none !important;
+    border-bottom: 1px solid #e4e9e2 !important;
+    border-radius: 0 !important;
+    box-shadow: 0 2px 8px rgba(24,50,74,.05);
+}
+
+/* Elimina la separación entre las dos filas del HTML */
+.internal-brandbar {
+    display: contents !important;
+}
+
+/* LOGOS: primera columna */
+
+.header-brand {
+    grid-column: 1;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    white-space: nowrap;
+    text-decoration: none !important;
+}
+
+.abenis-brand {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #657789;
+    font-size: 17px;
+    letter-spacing: 1px;
+    white-space: nowrap;
+}
+
+.internal-brandbar .brand-a {
+    display: block;
+    width: 34px !important;
+    height: 32px !important;
+    min-width: 34px;
+    max-width: 34px;
+    flex: 0 0 34px;
+}
+
+.brand-divider {
+    width: 1px;
+    height: 36px;
+    flex: 0 0 1px;
+    background: #80a86a;
+}
+
+.ticketer-brand {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.ticketer-mark {
+    display: block;
+    width: 40px;
+    height: 34px;
+    flex: 0 0 40px;
+}
+
+.ticketer-word {
+    color: #172b40;
+    font-size: 16px;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.word-a {
+    color: #3d8d18;
+}
+
+/* MENÚ: columna central */
+
+.internal-options {
+    grid-column: 2;
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap !important;
+    min-width: 0;
+    width: 100%;
+    gap: 4px;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: hidden;
+    background: transparent !important;
+}
+
+.internal-option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    gap: 6px;
+    padding: 5px 7px;
+    border: 1px solid transparent !important;
+    border-radius: 8px;
+    background: transparent !important;
+    color: #263445 !important;
+    text-decoration: none !important;
+}
+
+.internal-option:hover,
+.internal-option.active {
+    background: #edf5e5 !important;
+    border-color: #dcebcf !important;
+}
+
+.internal-option-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    background: #eef3f7;
+    color: #18324a;
+    font-size: 14px;
+}
+
+.internal-option-text {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 2px;
+}
+
+.internal-option-text strong,
+.internal-option-text small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.internal-option-text strong {
+    color: #18324a !important;
+    font-size: clamp(9px, .65vw, 11px);
+    line-height: 1.2;
+}
+
+.internal-option-text small {
+    color: #718093 !important;
+    font-size: 8px;
+    line-height: 1.2;
+}
+
+.option-arrow {
+    display: none !important;
+}
+
+/* USUARIO: última columna */
+
+.user-profile {
+    grid-column: 3;
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    min-width: 0;
+    gap: 7px;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    border: none !important;
+}
+
+.profile-avatar {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    border-radius: 8px;
+    background: #edf5e5;
+    color: #3d8d18;
+}
+
+.profile-information {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 110px;
+    min-width: 55px;
+    max-width: 110px;
+    gap: 2px;
+    overflow: hidden;
+}
+
+.profile-information strong,
+.profile-information small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.profile-information strong {
+    color: #18324a !important;
+    font-size: 10px;
+}
+
+.profile-information small {
+    color: #718093 !important;
+    font-size: 8px;
+}
+
+.logout-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    gap: 4px;
+    padding: 7px 8px;
+    margin: 0 !important;
+    background: #edf5e5 !important;
+    color: #3d8d18 !important;
+    border: 1px solid #80bd16 !important;
+    border-radius: 7px;
+    font-size: 9px;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+/* PANTALLAS MEDIANAS: se conserva una única fila */
+
+@media (max-width: 1250px) {
+    .internal-topbar {
+        grid-template-columns: max-content minmax(0, 1fr) max-content;
+        gap: 7px;
+        padding: 6px 7px;
+    }
+
+    .abenis-brand {
+        font-size: 14px;
+    }
+
+    .internal-brandbar .brand-a {
+        width: 28px !important;
+        height: 27px !important;
+        min-width: 28px;
+        flex-basis: 28px;
+    }
+
+    .ticketer-mark {
+        width: 32px;
+        flex-basis: 32px;
+    }
+
+    .ticketer-word {
+        font-size: 13px;
+    }
+
+    .internal-option {
+        gap: 4px;
+        padding: 4px;
+    }
+
+    .internal-option-icon {
+        width: 24px;
+        height: 24px;
+        flex-basis: 24px;
+    }
+
+    .profile-information {
+        max-width: 75px;
+    }
+}
+
+/* PANTALLAS ESTRECHAS: una fila desplazable */
+
+@media (max-width: 850px) {
+    .internal-topbar {
+        grid-template-columns: max-content minmax(0, 1fr) max-content;
+        overflow-x: auto;
+    }
+
+    .internal-options {
+        overflow-x: auto;
+        justify-content: flex-start;
+    }
+
+    .internal-option {
+        flex: 0 0 auto;
+        min-width: 105px;
+    }
+
+    .profile-information {
+        display: none;
+    }
+}
+
+/* =========================================================
+   ESPACIADO ENTRE LOGOS, MENÚ Y PERFIL
+========================================================= */
+
+.internal-topbar {
+    justify-content: space-between !important;
+    gap: 28px !important;
+    padding-left: 22px;
+    padding-right: 22px;
+}
+
+/* Separación entre los dos logotipos */
+.header-brand {
+    gap: 15px !important;
+    margin-right: 12px;
+}
+
+/* Separación entre opciones del menú */
+.internal-options {
+    gap: 12px !important;
+    margin-left: 8px !important;
+    margin-right: 12px !important;
+}
+
+/* Separación entre icono, nombre y cierre de sesión */
+.user-profile {
+    gap: 12px !important;
+    margin-left: 10px !important;
+}
+
+.profile-information {
+    margin-right: 5px;
+}
+
+/* Separación visual del botón */
+.logout-button {
+    margin-left: 5px !important;
+    padding: 9px 13px !important;
+}
+
+/* Ajuste para pantallas medianas */
+@media (max-width: 1250px) {
+    .internal-topbar {
+        gap: 12px !important;
+        padding-left: 10px;
+        padding-right: 10px;
+    }
+
+    .internal-options {
+        gap: 5px !important;
+    }
+
+    .header-brand {
+        gap: 8px !important;
+    }
+
+    .user-profile {
+        gap: 6px !important;
+    }
+}

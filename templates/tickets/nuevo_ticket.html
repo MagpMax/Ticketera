@@ -1,17 +1,13 @@
 
 {% extends 'base.html' %}
-
 {% block title %}
 {{ 'Editar Ticket' if modo_edicion else 'Nuevo Ticket' }} | Registro de Actividades
 {% endblock %}
-
 {% block content %}
 
 <div class="ticket-page">
-
     <!-- ENCABEZADO -->
     <div class="ticket-page-header">
-
         <div>
             <span class="ticket-eyebrow">
                 REGISTRO DE ACTIVIDADES
@@ -26,7 +22,7 @@
             </p>
         </div>
 
-        {% if not current_user.EsAdministrador and not modo_edicion %}
+        {% if not current_user.EsAdministrador and not current_user.EsCliente and not modo_edicion %}
         <a href="{{ url_for('tickets.carga_masiva') }}"
            class="ticket-secondary-action">
             <span>▤</span>
@@ -34,170 +30,143 @@
             <span class="action-arrow">→</span>
         </a>
         {% endif %}
-
     </div>
-
 
     <!-- ERRORES DE VALIDACIÓN -->
     {% if errores %}
-
     <div class="ticket-errors" role="alert">
-
         <div class="ticket-message-icon">!</div>
-
         <div>
             <strong>Revisa los siguientes campos:</strong>
-
             <ul>
                 {% for error in errores %}
                 <li>{{ error }}</li>
                 {% endfor %}
             </ul>
         </div>
-
     </div>
-
     {% endif %}
-
 
     <!-- FORMULARIO -->
     <section class="ticket-form-card">
-
         <div class="ticket-form-heading">
-
             <div class="ticket-form-icon">▤</div>
-
             <div>
                 <h3>Información del ticket</h3>
                 <p>Completa los campos del formulario</p>
             </div>
-
         </div>
-
 
         <form
             id="ticketForm"
             action="{{ url_for('tickets.guardar_ticket', ticket_id=ticket.IdTicket) if modo_edicion else url_for('tickets.guardar_ticket') }}"
             method="POST"
             class="ticket-form">
-
+            {% if modo_edicion %}
+            <input type="hidden" name="origen_edicion" value="{{ origen_edicion|default('lista') }}">
+            {% endif %}
+            <input
+                type="hidden"
+                id="observacion_reapertura"
+                name="observacion_reapertura"
+                value="{{ observacion_reapertura|default('') }}">
 
             <!-- FILA 1: FECHAS -->
-
             <div class="ticket-form-grid">
-
                 <div class="ticket-field">
-
                     <label for="fecha_apertura">
                         Fecha de apertura
                         <span class="required">*</span>
                     </label>
-
                     <input
                         type="date"
                         id="fecha_apertura"
                         name="fecha_apertura"
                         required
+                        {% if modo_edicion %}disabled{% endif %}
                         value="{{ valores.get('fecha_apertura', fecha.strftime('%Y-%m-%d')) }}">
-
+                    {% if modo_edicion %}
+                    <input
+                        type="hidden"
+                        name="fecha_apertura"
+                        value="{{ valores.get('fecha_apertura', fecha.strftime('%Y-%m-%d')) }}">
+                    {% endif %}
                 </div>
 
-
                 <div class="ticket-field">
-
                     <label for="fecha_cierre">
                         Fecha de cierre
-                        <span class="optional">(según estado)</span>
+                        <span class="optional"></span>
                     </label>
-
                     <input
                         type="date"
                         id="fecha_cierre"
                         name="fecha_cierre"
                         value="{{ valores.get('fecha_cierre', '') }}">
-
                     <small>
-                        Obligatoria únicamente para tickets cerrados.
-                    </small>
 
+                    </small>
                 </div>
 
-
                 <!-- FILA 2: ESTADO Y TIPO -->
-
                 <div class="ticket-field">
-
                     <label for="estado">
                         Estado
                         <span class="required">*</span>
                     </label>
-
                     <select id="estado" name="estado" required>
-
                         <option value=""
                             {% if not valores.get('estado') %}selected{% endif %}
                             disabled>
                             Selecciona un estado
                         </option>
-
                         <option value="Abierto"
                             {% if valores.get('estado') == 'Abierto' %}selected{% endif %}>
                             Abierto
                         </option>
-
                         <option value="En Progreso"
                             {% if valores.get('estado') == 'En Progreso' %}selected{% endif %}>
                             En Progreso
                         </option>
-
                         <option value="Cerrado"
                             {% if valores.get('estado') == 'Cerrado' %}selected{% endif %}>
                             Cerrado
                         </option>
-
                     </select>
-
                 </div>
 
-
                 <div class="ticket-field">
-
                     <label for="tipo_ticket">
                         Tipo de ticket
                         <span class="required">*</span>
                     </label>
-
                     <select id="tipo_ticket" name="tipo_ticket" required>
-
                         <option value=""
                             {% if not valores.get('tipo_ticket') %}selected{% endif %}
                             disabled>
                             Selecciona un tipo
                         </option>
-
                         {% for tipo in tipos_ticket %}
-
                         <option value="{{ tipo.NombreTipo }}"
                             {% if valores.get('tipo_ticket') == tipo.NombreTipo %}selected{% endif %}>
                             {{ tipo.NombreTipo }}
                         </option>
-
                         {% endfor %}
-
                     </select>
+                </div>
+
+                <div class="ticket-field">
+                    <label>SLA aplicable</label>
+                    <output id="sla_resuelto" aria-live="polite">{{ sla_mensaje|default('Selecciona un tipo de ticket para resolver el SLA.') }}</output>
 
                 </div>
 
-
                 <!-- FILA 3: TÍTULO -->
-
                 <div class="ticket-field full-width">
-
                     <label for="titulo">
                         Título
                         <span class="required">*</span>
                     </label>
-
                     <input
                         type="text"
                         id="titulo"
@@ -206,36 +175,26 @@
                         required
                         placeholder="Ingresa el título del ticket"
                         value="{{ valores.get('titulo', '') }}">
-
                 </div>
 
-
                 <!-- FILA 4: DESCRIPCIÓN -->
-
                 <div class="ticket-field full-width">
-
                     <label for="descripcion">
                         Descripción
                     </label>
-
                     <textarea
                         id="descripcion"
                         name="descripcion"
                         rows="5"
                         placeholder="Describe detalladamente el requerimiento o actividad...">{{ valores.get('descripcion', '') }}</textarea>
-
                 </div>
 
-
                 <!-- FILA 5: HORAS -->
-
                 <div class="ticket-field">
-
                     <label for="total_hh">
                         Total HH
-                        <span class="required">*</span>
+                        <span class="optional"></span>
                     </label>
-
                     <input
                         type="number"
                         id="total_hh"
@@ -243,82 +202,111 @@
                         min="0"
                         max="99999999.99"
                         name="total_hh"
-                        required
                         placeholder="Ej. 2.5"
                         value="{{ valores.get('total_hh', '') }}">
-
                     <small>
-                        Ingrese el total de horas hombre.
+                        
                     </small>
-
                 </div>
 
+                <div
+                    id="campoResolucionCierre"
+                    class="ticket-field full-width"
+                    {% if valores.get('estado') != 'Cerrado' or (modo_edicion and ticket.Estado == 'Cerrado') %}hidden{% endif %}>
+                    <label for="observacion_cierre">
+                        Resolución de cierre
+                        <span class="required">*</span>
+                    </label>
+                    <textarea
+                        id="observacion_cierre"
+                        name="observacion_cierre"
+                        rows="4"
+                        {% if valores.get('estado') == 'Cerrado' and (not modo_edicion or ticket.Estado != 'Cerrado') %}required{% endif %}>{{ observacion_cierre|default('') }}</textarea>
+                </div>
             </div>
 
-
             <!-- ACCIONES -->
-
             <div class="ticket-form-footer">
-
                 <span class="ticket-required-note">
                     <span class="required">*</span>
                     Campos obligatorios
                 </span>
-
                 <div class="ticket-form-actions">
-
                     <a class="ticket-cancel-button"
-                       href="{{ url_for('tickets.listar_tickets') if modo_edicion else url_for('home.menu') }}">
+                       href="{{ url_for('tickets.gestion_tickets') if modo_edicion and origen_edicion|default('lista') == 'tablero' else url_for('tickets.listar_tickets') }}">
                         Cancelar
                     </a>
-
                     <button type="submit" class="ticket-save-button">
                         <span>✓</span>
                         {{ 'Actualizar ticket' if modo_edicion else 'Guardar ticket' }}
                     </button>
-
                 </div>
-
             </div>
-
         </form>
-
     </section>
-
 </div>
 
 
 <!-- =====================================
      VALIDACIÓN DINÁMICA DE FECHAS
 ====================================== -->
-
 <script>
 
 document.addEventListener("DOMContentLoaded", function () {
-
+    const tipoTicket = document.getElementById("tipo_ticket");
+    const slaResuelto = document.getElementById("sla_resuelto");
+    const modoEdicion = {{ modo_edicion|tojson }};
+    const estadoOriginal = {{ (ticket.Estado if modo_edicion else None)|tojson }};
+    const tipoTicketOriginal = {{ tipo_ticket_original|default('')|tojson }};
+    if (tipoTicket && slaResuelto) {
+        const actualizarSla = async () => {
+            if (!tipoTicket.value) {
+                slaResuelto.textContent = "Selecciona un tipo de ticket para resolver el SLA.";
+                return;
+            }
+            slaResuelto.textContent = "Buscando SLA…";
+            try {
+                const response = await fetch(`{{ url_for('tickets.sla_resuelto') }}?tipo_ticket=${encodeURIComponent(tipoTicket.value)}`);
+                const data = await response.json();
+                slaResuelto.textContent = data.mensaje;
+            } catch (_) {
+                slaResuelto.textContent = "No se pudo consultar el SLA.";
+            }
+        };
+        tipoTicket.addEventListener("change", actualizarSla);
+        if (tipoTicket.value && (!modoEdicion || tipoTicket.value !== tipoTicketOriginal)) {
+            actualizarSla();
+        }
+    }
     const fechaApertura = document.querySelector(
         '[name="fecha_apertura"]'
     );
-
     const fechaCierre = document.querySelector(
         '[name="fecha_cierre"]'
     );
-
     const estadoTicket = document.querySelector(
         '[name="estado"]'
     );
+    const formularioTicket = document.getElementById("ticketForm");
+    const campoResolucionCierre = document.getElementById(
+        "campoResolucionCierre"
+    );
+    const observacionReapertura = document.getElementById(
+        "observacion_reapertura"
+    );
+    const observacionCierre = document.getElementById("observacion_cierre");
+    const totalHh = document.getElementById("total_hh");
 
     if (!fechaApertura || !fechaCierre || !estadoTicket) {
         return;
     }
 
+    let estadoPrevio = estadoTicket.value;
+
     function validarFechas() {
-
         const requiereCierre = estadoTicket.value === "Cerrado";
-
         fechaCierre.required = requiereCierre;
         fechaCierre.min = fechaApertura.value || "";
-
         if (!fechaCierre.value) {
             fechaCierre.setCustomValidity("");
             return;
@@ -336,10 +324,67 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
+    function actualizarResolucionCierre() {
+        const requiereResolucion = (
+            estadoTicket.value === "Cerrado"
+            && (!modoEdicion || estadoOriginal !== "Cerrado")
+        );
+        campoResolucionCierre.hidden = !requiereResolucion;
+        observacionCierre.required = requiereResolucion;
+        totalHh.required = requiereResolucion && !totalHh.value.trim();
+    }
+
     fechaApertura.addEventListener("input", validarFechas);
     fechaCierre.addEventListener("input", validarFechas);
-    estadoTicket.addEventListener("change", validarFechas);
+    totalHh.addEventListener("input", actualizarResolucionCierre);
+    estadoTicket.addEventListener("change", function () {
+        const estadoNuevo = estadoTicket.value;
+        const estadoAnterior = estadoPrevio;
+        if (
+            estadoAnterior === "Cerrado"
+            && estadoNuevo !== "Cerrado"
+        ) {
+            observacionCierre.value = "";
+        }
+        estadoPrevio = estadoNuevo;
+        if (
+            modoEdicion &&
+            estadoOriginal === "Cerrado" &&
+            estadoNuevo !== "Cerrado"
+        ) {
+            fechaCierre.value = "";
+        }
+        actualizarResolucionCierre();
+        validarFechas();
+    });
 
+    formularioTicket.addEventListener("submit", function (event) {
+        const esReapertura = (
+            modoEdicion &&
+            estadoOriginal === "Cerrado" &&
+            ["Abierto", "En Progreso"].includes(estadoTicket.value)
+        );
+        if (!esReapertura) {
+            return;
+        }
+
+        const observacion = window.prompt(
+            "Ingresa la observación que respalda la reapertura del ticket: (desde nuevo ticket!!!!)",
+            observacionReapertura.value
+        );
+        if (observacion === null) {
+            event.preventDefault();
+            return;
+        }
+        if (!observacion.trim()) {
+            event.preventDefault();
+            window.alert("La observación es obligatoria para reabrir el ticket.");
+            return;
+        }
+        observacionReapertura.value = observacion.trim();
+    });
+
+    actualizarResolucionCierre();
     validarFechas();
 
 });

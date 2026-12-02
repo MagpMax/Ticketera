@@ -1,4 +1,6 @@
 from functools import wraps
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
 
 import bcrypt
 from flask import (
@@ -18,6 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from models import db
 from models.company import Empresa
 from models.role import Perfil
+from models.sla import SlaConfig, TIPOS_SLA, TIPOS_SLA_VALIDOS
 from models.ticket import Ticket
 from models.tipo_ticket import TipoTicket
 from models.user import User
@@ -29,6 +32,77 @@ maintenance_bp = Blueprint(
     __name__,
     url_prefix="/mantenimientos"
 )
+
+def _resumen_horario_sla(configuracion):
+    if configuracion.Es24x7:
+        return "24×7"
+
+    rangos = []
+    if configuracion.LunesJuevesActivo:
+        rangos.append(
+            "Lun–Jue "
+            f"{configuracion.LunesJuevesHoraInicio}–"
+            f"{configuracion.LunesJuevesHoraFin}"
+        )
+    if configuracion.ViernesActivo:
+        rangos.append(
+            f"Vie {configuracion.ViernesHoraInicio}–"
+            f"{configuracion.ViernesHoraFin}"
+        )
+    return " · ".join(rangos) or "Sin horario"
+
+
+def _hora_sla_valida(valor):
+    try:
+        return (
+            len(valor) == 5
+            and datetime.strptime(valor, "%H:%M").strftime("%H:%M") == valor
+        )
+    except ValueError:
+        return False
+
+
+def _validar_horario_sla(
+    es_24x7,
+    lunes_jueves_activo,
+    lunes_jueves_hora_inicio,
+    lunes_jueves_hora_fin,
+    viernes_activo,
+    viernes_hora_inicio,
+    viernes_hora_fin
+):
+    errores = []
+    if es_24x7 and (lunes_jueves_activo or viernes_activo):
+        errores.append(
+            "El SLA 24×7 no se puede combinar con rangos semanales."
+        )
+    if not es_24x7 and not (lunes_jueves_activo or viernes_activo):
+        errores.append("Selecciona 24×7, lunes a jueves o viernes.")
+
+    rangos = (
+        (
+            lunes_jueves_activo,
+            lunes_jueves_hora_inicio,
+            lunes_jueves_hora_fin,
+            "Ingresa horas válidas para el rango de lunes a jueves.",
+            "La hora Desde de lunes a jueves debe ser anterior a Hasta."
+        ),
+        (
+            viernes_activo,
+            viernes_hora_inicio,
+            viernes_hora_fin,
+            "Ingresa horas válidas para el rango del viernes.",
+            "La hora Desde del viernes debe ser anterior a Hasta."
+        )
+    )
+    for activo, inicio, fin, error_formato, error_iguales in rangos:
+        if not activo:
+            continue
+        if not _hora_sla_valida(inicio) or not _hora_sla_valida(fin):
+            errores.append(error_formato)
+        elif inicio >= fin:
+            errores.append(error_iguales)
+    return errores
 
 
 def admin_required(view):
@@ -129,7 +203,8 @@ def editar_usuario(user_id=None):
         "perfil_id": str(user.IdPerfil or ""),
         "empresa_id": str(user.IdEmpresa or ""),
         "grupo_id": str(user.IdGrupo or ""),
-        "activo": user.Activo is not False
+        "activo": user.Activo is not False,
+        "mostrar_en_listas": user.MostrarEnListas is not False
     }
     errores = []
 
@@ -141,7 +216,10 @@ def editar_usuario(user_id=None):
             "perfil_id": request.form.get("perfil_id", ""),
             "empresa_id": request.form.get("empresa_id", ""),
             "grupo_id": request.form.get("grupo_id", ""),
-            "activo": request.form.get("activo") == "on"
+            "activo": request.form.get("activo") == "on",
+            "mostrar_en_listas": (
+                request.form.get("mostrar_en_listas") == "on"
+            )
         })
         password = request.form.get("password", "")
 
@@ -189,7 +267,7 @@ def editar_usuario(user_id=None):
                 errores=errores
             ), 400
 
-        # Do not let an administrator remove the last administrator account.
+        # Evitar que un administrador elimine la última cuenta de administrador.
         if (
             user_id is not None
             and user.EsAdministrador
@@ -218,6 +296,7 @@ def editar_usuario(user_id=None):
         user.IdEmpresa = empresa.IdEmpresa
         user.IdGrupo = grupo.IdGrupo
         user.Activo = valores["activo"]
+        user.MostrarEnListas = valores["mostrar_en_listas"]
         if password:
             user.PasswordHash = bcrypt.hashpw(
                 password.encode("utf-8"),
@@ -383,6 +462,286 @@ def editar_tipo_ticket(tipo_id=None):
         nombre=nombre,
         errores=errores
     )
+
+
+@maintenance_bp.route("/sla")
+@login_required
+@admin_required
+def slas():
+    configuraciones = SlaConfig.query.join(Empresa).join(GrupoTrabajo).join(TipoTicket).order_by(
+        Empresa.NombreEmpresa, GrupoTrabajo.NombreGrupo, TipoTicket.NombreTipo, SlaConfig.TipoSla
+    ).all()
+    return render_template(
+        "mantenimientos/slas.html",
+        configuraciones=configuraciones,
+        etiquetas_sla=dict(TIPOS_SLA),
+        resumenes_horario={
+            configuracion.IdSlaConfig: _resumen_horario_sla(configuracion)
+            for configuracion in configuraciones
+        }
+    )
+
+
+@maintenance_bp.route("/sla/nuevo", methods=["GET", "POST"])
+@maintenance_bp.route("/sla/<int:sla_id>/editar", methods=["GET", "POST"])
+@login_required
+@admin_required
+def editar_sla(sla_id=None):
+    configuracion = (
+        db.session.get(SlaConfig, sla_id)
+        if sla_id is not None else SlaConfig(Activo=True)
+    )
+    if configuracion is None:
+        abort(404)
+
+    empresas = Empresa.query.order_by(Empresa.NombreEmpresa).all()
+    empresa_id = str(configuracion.IdEmpresa or "")
+    grupo_id = str(configuracion.IdGrupo or "")
+    tipo_ticket_id = str(configuracion.IdTipoTicket or "")
+    tipo_sla = configuracion.TipoSla or ""
+    activo = configuracion.Activo is not False
+    horas = (
+        str(Decimal(configuracion.TiempoRespuestaMinutos) / Decimal(60))
+        if configuracion.TiempoRespuestaMinutos else ""
+    )
+    porcentaje_verde = str(
+        configuracion.PorcentajeVerde
+        if configuracion.PorcentajeVerde is not None else 70
+    )
+    porcentaje_amarillo = str(
+        configuracion.PorcentajeAmarillo
+        if configuracion.PorcentajeAmarillo is not None else 30
+    )
+    es_24x7 = bool(configuracion.Es24x7)
+    lunes_jueves_activo = bool(configuracion.LunesJuevesActivo)
+    lunes_jueves_hora_inicio = (
+        configuracion.LunesJuevesHoraInicio or "09:00"
+    )
+    lunes_jueves_hora_fin = configuracion.LunesJuevesHoraFin or "18:00"
+    viernes_activo = bool(configuracion.ViernesActivo)
+    viernes_hora_inicio = configuracion.ViernesHoraInicio or "09:00"
+    viernes_hora_fin = configuracion.ViernesHoraFin or "18:00"
+    errores = []
+
+    if request.method == "POST":
+        empresa_id = request.form.get("empresa_id", "").strip()
+        grupo_id = request.form.get("grupo_id", "").strip()
+        tipo_ticket_id = request.form.get("tipo_ticket_id", "").strip()
+        tipo_sla = request.form.get("tipo_sla", "").strip().upper()
+        horas = request.form.get("horas", "").strip().replace(",", ".")
+        activo = request.form.get("activo") == "on"
+        porcentaje_verde = request.form.get("porcentaje_verde", "").strip()
+        porcentaje_amarillo = request.form.get(
+            "porcentaje_amarillo", ""
+        ).strip()
+        es_24x7 = request.form.get("es_24x7") == "on"
+        lunes_jueves_seleccionado = (
+            request.form.get("lunes_jueves_activo") == "on"
+        )
+        viernes_seleccionado = request.form.get("viernes_activo") == "on"
+        lunes_jueves_activo = (
+            lunes_jueves_seleccionado and not es_24x7
+        )
+        viernes_activo = viernes_seleccionado and not es_24x7
+
+        lunes_jueves_hora_inicio = request.form.get(
+            "lunes_jueves_hora_inicio", ""
+        ).strip()
+        lunes_jueves_hora_fin = request.form.get(
+            "lunes_jueves_hora_fin", ""
+        ).strip()
+        viernes_hora_inicio = request.form.get(
+            "viernes_hora_inicio", ""
+        ).strip()
+        viernes_hora_fin = request.form.get(
+            "viernes_hora_fin", ""
+        ).strip()
+
+        errores.extend(_validar_horario_sla(
+            es_24x7,
+            lunes_jueves_seleccionado,
+            lunes_jueves_hora_inicio,
+            lunes_jueves_hora_fin,
+            viernes_seleccionado,
+            viernes_hora_inicio,
+            viernes_hora_fin
+        ))
+
+        if not lunes_jueves_activo:
+            lunes_jueves_hora_inicio = (
+                lunes_jueves_hora_inicio
+                or configuracion.LunesJuevesHoraInicio
+                or "09:00"
+            )
+            lunes_jueves_hora_fin = (
+                lunes_jueves_hora_fin
+                or configuracion.LunesJuevesHoraFin
+                or "18:00"
+            )
+
+        if not viernes_activo:
+            viernes_hora_inicio = (
+                viernes_hora_inicio
+                or configuracion.ViernesHoraInicio
+                or "09:00"
+            )
+            viernes_hora_fin = (
+                viernes_hora_fin
+                or configuracion.ViernesHoraFin
+                or "18:00"
+            )
+
+        empresa = db.session.get(Empresa, int(empresa_id)) if empresa_id.isdigit() else None
+        grupo = db.session.get(GrupoTrabajo, int(grupo_id)) if grupo_id.isdigit() else None
+        tipo_ticket = db.session.get(TipoTicket, int(tipo_ticket_id)) if tipo_ticket_id.isdigit() else None
+        if empresa is None:
+            errores.append("Selecciona una empresa válida.")
+        if grupo is None or empresa is None or grupo not in empresa.grupos:
+            errores.append("Selecciona un grupo asociado a la empresa.")
+        if tipo_ticket is None:
+            errores.append("Selecciona un tipo de ticket válido.")
+        if tipo_sla not in TIPOS_SLA_VALIDOS:
+            errores.append("Selecciona un tipo de SLA válido.")
+
+        minutos = None
+        try:
+            horas_decimal = Decimal(horas)
+            minutos_decimal = horas_decimal * 60
+            if not horas_decimal.is_finite() or horas_decimal <= 0:
+                errores.append("El tiempo de respuesta debe ser mayor a 0 horas.")
+            elif minutos_decimal != minutos_decimal.to_integral_value():
+                errores.append("El tiempo debe equivaler a un número entero de minutos.")
+            else:
+                minutos = int(minutos_decimal)
+        except (InvalidOperation, ValueError):
+            errores.append("Ingresa un tiempo de respuesta válido en horas.")
+
+        try:
+            porcentaje_verde_entero = int(porcentaje_verde)
+            porcentaje_amarillo_entero = int(porcentaje_amarillo)
+            if not (
+                1 <= porcentaje_amarillo_entero
+                < porcentaje_verde_entero <= 100
+            ):
+                raise ValueError
+        except ValueError:
+            mensaje_umbral = (
+                "El umbral amarillo debe ser menor que el umbral verde "
+                "y ambos deben estar entre 1% y 100%."
+            )
+            errores.append(mensaje_umbral)
+            flash(mensaje_umbral, "error")
+
+        if (
+            empresa is not None
+            and grupo is not None
+            and grupo in empresa.grupos
+            and tipo_ticket is not None
+            and tipo_sla in TIPOS_SLA_VALIDOS
+            and not errores
+        ):
+            duplicado = SlaConfig.query.filter_by(
+                IdEmpresa=empresa.IdEmpresa,
+                IdGrupo=grupo.IdGrupo,
+                IdTipoTicket=tipo_ticket.IdTipoTicket
+            )
+            if configuracion.IdSlaConfig:
+                duplicado = duplicado.filter(
+                    SlaConfig.IdSlaConfig != configuracion.IdSlaConfig
+                )
+            existente = duplicado.first()
+            if existente:
+                flash(
+                    "Ya existe una configuración SLA para esa empresa, grupo y tipo de ticket.",
+                    "error"
+                )
+                return redirect(url_for(
+                    "maintenance.editar_sla", sla_id=existente.IdSlaConfig
+                ))
+
+        if errores:
+            grupos = empresa.grupos if empresa else []
+            return render_template(
+                "mantenimientos/sla_form.html",
+                configuracion=configuracion, empresas=empresas, grupos=grupos,
+                tipos_ticket=TipoTicket.query.order_by(TipoTicket.NombreTipo).all(),
+                empresa_id=empresa_id, grupo_id=grupo_id, tipo_ticket_id=tipo_ticket_id, tipo_sla=tipo_sla,
+                horas=horas, activo=activo, tipos_sla=TIPOS_SLA,
+                porcentaje_verde=porcentaje_verde,
+                porcentaje_amarillo=porcentaje_amarillo,
+                es_24x7=es_24x7,
+                lunes_jueves_activo=lunes_jueves_activo,
+                lunes_jueves_hora_inicio=lunes_jueves_hora_inicio,
+                lunes_jueves_hora_fin=lunes_jueves_hora_fin,
+                viernes_activo=viernes_activo,
+                viernes_hora_inicio=viernes_hora_inicio,
+                viernes_hora_fin=viernes_hora_fin,
+                errores=errores
+            ), 400
+
+        configuracion.IdEmpresa = empresa.IdEmpresa
+        configuracion.IdGrupo = grupo.IdGrupo
+        configuracion.IdTipoTicket = tipo_ticket.IdTipoTicket
+        configuracion.TipoSla = tipo_sla
+        configuracion.TiempoRespuestaMinutos = minutos
+        configuracion.PorcentajeVerde = porcentaje_verde_entero
+        configuracion.PorcentajeAmarillo = porcentaje_amarillo_entero
+        configuracion.Es24x7 = es_24x7
+        configuracion.LunesJuevesActivo = lunes_jueves_activo
+        configuracion.LunesJuevesHoraInicio = lunes_jueves_hora_inicio
+        configuracion.LunesJuevesHoraFin = lunes_jueves_hora_fin
+        configuracion.ViernesActivo = viernes_activo
+        configuracion.ViernesHoraInicio = viernes_hora_inicio
+        configuracion.ViernesHoraFin = viernes_hora_fin
+        configuracion.Activo = activo
+        db.session.add(configuracion)
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            flash(
+                "Ya existe esa combinación de empresa, grupo y tipo de ticket para SLA.",
+                "error"
+            )
+            return redirect(url_for("maintenance.slas"))
+        flash("Configuración de SLA guardada correctamente.")
+        return redirect(url_for("maintenance.slas"))
+
+    empresa = db.session.get(Empresa, int(empresa_id)) if empresa_id.isdigit() else None
+    return render_template(
+        "mantenimientos/sla_form.html",
+        configuracion=configuracion, empresas=empresas,
+        tipos_ticket=TipoTicket.query.order_by(TipoTicket.NombreTipo).all(),
+        grupos=empresa.grupos if empresa else [],
+        empresa_id=empresa_id, grupo_id=grupo_id, tipo_ticket_id=tipo_ticket_id, tipo_sla=tipo_sla,
+        horas=horas, activo=activo, tipos_sla=TIPOS_SLA,
+        porcentaje_verde=porcentaje_verde,
+        porcentaje_amarillo=porcentaje_amarillo,
+        es_24x7=es_24x7,
+        lunes_jueves_activo=lunes_jueves_activo,
+        lunes_jueves_hora_inicio=lunes_jueves_hora_inicio,
+        lunes_jueves_hora_fin=lunes_jueves_hora_fin,
+        viernes_activo=viernes_activo,
+        viernes_hora_inicio=viernes_hora_inicio,
+        viernes_hora_fin=viernes_hora_fin,
+        errores=errores
+    )
+
+
+@maintenance_bp.route("/sla/<int:sla_id>/eliminar", methods=["POST"])
+@login_required
+@admin_required
+def eliminar_sla(sla_id):
+    configuracion = db.session.get(SlaConfig, sla_id)
+    if configuracion is None:
+        abort(404)
+    if Ticket.query.filter_by(IdSlaConfig=sla_id).first():
+        flash(
+            "No se puede eliminar el SLA porque está asociado a tickets. Puedes desactivarlo.",
+            "error"
+        )
+        return redirect(url_for("maintenance.slas"))
+    return _eliminar_registro(configuracion, "la configuración SLA", "maintenance.slas")
 
 
 @maintenance_bp.route("/empresas")

@@ -1,154 +1,588 @@
+
 {% extends 'base.html' %}
+{% block title %}Gestión de Tickets | Sistema de Tickets{% endblock %}
 {% block container_class %}contenedor-tickets{% endblock %}
 {% block content %}
 
-<div class="encabezado-tickets">
-    <div>
-        <h2>Gestión de tickets</h2>
-        <p>Arrastra las tarjetas entre columnas para actualizar su estado.</p>
-    </div>
-    <div class="acciones-pagina">
-        <a class="boton-secundario" href="{{ url_for('tickets.listar_tickets') }}">Volver al listado</a>
-    </div>
-</div>
+<div class="tickets-page kanban-page">
+    <!-- =====================================
+         ENCABEZADO
+    ====================================== -->
+    <header class="tickets-header">
+        <div>
+            <span class="ticket-eyebrow">GESTIÓN Y SEGUIMIENTO</span>
+            <h2>Gestión de tickets</h2>
+            <p>
+                Administra el flujo de trabajo. Arrastra las tarjetas
+                entre columnas para actualizar su estado.
+            </p>
+        </div>
+    </header>
 
-{% if errores %}
-<div class="errores" role="alert">
-    <ul>{% for error in errores %}<li>{{ error }}</li>{% endfor %}</ul>
-</div>
-{% endif %}
-
-<form class="filtros-tickets" method="get">
-    <div class="campo-filtro">
-        <label for="gestion_fecha_desde">Fecha desde</label>
-        <input id="gestion_fecha_desde" name="fecha_desde" type="date" value="{{ valores_filtro.fecha_desde }}">
-    </div>
-    <div class="campo-filtro">
-        <label for="gestion_fecha_hasta">Fecha hasta</label>
-        <input id="gestion_fecha_hasta" name="fecha_hasta" type="date" value="{{ valores_filtro.fecha_hasta }}">
-    </div>
-    {% if current_user.EsAdministrador %}
-    <div class="campo-filtro">
-        <label for="gestion_empresa_id">Empresa</label>
-        <select id="gestion_empresa_id" name="empresa_id">
-            <option value="">Todas las empresas</option>
-            {% for empresa in empresas %}
-            <option value="{{ empresa.IdEmpresa }}" {% if valores_filtro.empresa_id == empresa.IdEmpresa|string %}selected{% endif %}>{{ empresa.NombreEmpresa }}</option>
-            {% endfor %}
-        </select>
-    </div>
-    <div class="campo-filtro">
-        <label for="gestion_usuario_id">Usuario</label>
-        <select id="gestion_usuario_id" name="usuario_id">
-            <option value="">Todos los usuarios</option>
-            {% for usuario in usuarios %}
-            <option value="{{ usuario.IdUsuario }}" {% if valores_filtro.usuario_id == usuario.IdUsuario|string %}selected{% endif %}>{{ usuario.Usuario }}</option>
-            {% endfor %}
-        </select>
-    </div>
-    {% endif %}
-    <div class="campo-filtro">
-        <label for="gestion_tipo_ticket_id">Tipo</label>
-        <select id="gestion_tipo_ticket_id" name="tipo_ticket_id">
-            <option value="">Todos los tipos</option>
-            {% for tipo in tipos_ticket %}
-            <option value="{{ tipo.IdTipoTicket }}" {% if valores_filtro.tipo_ticket_id == tipo.IdTipoTicket|string %}selected{% endif %}>{{ tipo.NombreTipo }}</option>
-            {% endfor %}
-        </select>
-    </div>
-    <div class="acciones-filtros">
-        <button type="submit">Filtrar</button>
-        <a class="boton-secundario" href="{{ url_for('tickets.gestion_tickets') }}">Limpiar</a>
-    </div>
-</form>
-
-<div class="kanban" aria-label="Tablero de gestión de tickets">
-    {% for estado in ('Abierto', 'En Progreso', 'Cerrado') %}
-    <section class="kanban-columna" data-estado="{{ estado }}" aria-label="Tickets {{ estado }}">
-        <header class="kanban-columna-cabecera">
-            <h3>{{ estado }}</h3>
-            <span class="kanban-contador">{{ tickets|selectattr('Estado', 'equalto', estado)|list|length }}</span>
-        </header>
-        <div class="kanban-tarjetas">
-            {% for ticket in tickets if ticket.Estado == estado %}
-            <article class="kanban-tarjeta" draggable="true" data-ticket-id="{{ ticket.IdTicket }}" data-estado="{{ estado }}">
-                <div class="kanban-tarjeta-titulo"><strong>#{{ ticket.IdTicket }}</strong> {{ ticket.Titulo }}</div>
-                <div class="kanban-descripcion">{{ ticket.Descripcion }}</div>
-                <dl class="kanban-detalles">
-                    <dt>Tipo</dt><dd>{{ ticket.tipo_ticket.NombreTipo if ticket.tipo_ticket else 'Sin tipo' }}</dd>
-                    <dt>Apertura</dt><dd>{{ ticket.FechaApertura.strftime('%d/%m/%Y') if ticket.FechaApertura else 'Sin fecha' }}</dd>
-                    <dt>Cierre</dt><dd class="kanban-cierre">{{ ticket.FechaCierre.strftime('%d/%m/%Y') if ticket.FechaCierre else 'Sin fecha' }}</dd>
-                    <dt>HH</dt><dd>{{ ticket.TotalHH }}</dd>
-                </dl>
-            </article>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="tickets-errors flash-notification" role="status">
+            {% for category, message in messages %}
+            <p>{{ message }}</p>
             {% endfor %}
         </div>
+        {% endif %}
+    {% endwith %}
+
+    <!-- =====================================
+         ERRORES
+    ====================================== -->
+
+    {% if errores %}
+    <div class="tickets-errors" role="alert">
+        <strong>Se encontraron algunos problemas:</strong>
+        <ul>
+            {% for error in errores %}
+            <li>{{ error }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <!-- =====================================
+         FILTROS
+    ====================================== -->
+
+    <section class="tickets-filter-card">
+        <div class="tickets-section-heading">
+            <div class="tickets-section-icon">⌕</div>
+            <div>
+                <h3>Filtros de búsqueda</h3>
+                <p>Selecciona los criterios para consultar los tickets.</p>
+            </div>
+        </div>
+
+        <form class="tickets-filter-form" method="get">
+            <div class="tickets-filter-grid">
+                <div class="tickets-field">
+                    <label for="gestion_fecha_desde">
+                        Fecha desde
+                    </label>
+                    <input
+                        id="gestion_fecha_desde"
+                        name="fecha_desde"
+                        type="date"
+                        value="{{ valores_filtro.fecha_desde }}">
+                </div>
+
+                <div class="tickets-field">
+                    <label for="gestion_fecha_hasta">
+                        Fecha hasta
+                    </label>
+
+                    <input
+                        id="gestion_fecha_hasta"
+                        name="fecha_hasta"
+                        type="date"
+                        value="{{ valores_filtro.fecha_hasta }}">
+                </div>
+
+                {% if current_user.EsAdministrador %}
+                <div class="tickets-field">
+                    <label for="gestion_empresa_id">
+                        Empresa
+                    </label>
+                    <select
+                        id="gestion_empresa_id"
+                        name="empresa_id"
+                        data-user-select-id="gestion_usuario_id">
+                        <option value="">Todas las empresas</option>
+                        {% for empresa in empresas %}
+                        <option
+                            value="{{ empresa.IdEmpresa }}"
+                            {% if valores_filtro.empresa_id == empresa.IdEmpresa|string %}selected{% endif %}>
+                            {{ empresa.NombreEmpresa }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+
+                {% if current_user.EsAdministrador or current_user.EsCliente %}
+                <div class="tickets-field">
+                    <label for="gestion_usuario_id">
+                        Usuario
+                    </label>
+                    <select id="gestion_usuario_id" name="usuario_id">
+                        <option value="">Todos los usuarios</option>
+                        {% for usuario in usuarios %}
+                        <option
+                            value="{{ usuario.IdUsuario }}"
+                            data-empresa-id="{{ usuario.IdEmpresa or '' }}"
+                            {% if current_user.EsAdministrador and valores_filtro.empresa_id and usuario.IdEmpresa|string != valores_filtro.empresa_id %}hidden{% endif %}
+                            {% if valores_filtro.usuario_id == usuario.IdUsuario|string and (not current_user.EsAdministrador or not valores_filtro.empresa_id or usuario.IdEmpresa|string == valores_filtro.empresa_id) %}selected{% endif %}>
+                            {{ usuario.Usuario }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+
+                <div class="tickets-field">
+                    <label for="gestion_tipo_ticket_id">
+                        Tipo de ticket
+                    </label>
+                    <select
+                        id="gestion_tipo_ticket_id"
+                        name="tipo_ticket_id">
+                        <option value="">Todos los tipos</option>
+                        {% for tipo in tipos_ticket %}
+                        <option
+                            value="{{ tipo.IdTipoTicket }}"
+                            {% if valores_filtro.tipo_ticket_id == tipo.IdTipoTicket|string %}selected{% endif %}>
+                            {{ tipo.NombreTipo }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="tickets-filter-actions">
+                <span class="tickets-filter-note">
+                    
+                </span>
+                <div>
+                    <a class="tickets-clear-button"
+                       href="{{ url_for('tickets.gestion_tickets') }}">
+                        Limpiar
+                    </a>
+                    <button type="submit"
+                            class="tickets-search-button">
+                        <span>⌕</span> Aplicar filtros
+                    </button>
+                </div>
+            </div>
+        </form>
     </section>
-    {% endfor %}
+
+    <!-- =====================================
+         RESUMEN DEL TABLERO
+    ====================================== -->
+    <section class="kanban-resumen">
+        <div class="kanban-resumen-item">
+            <span class="kanban-resumen-icon abierto">▤</span>
+            <div>
+                <small>Abiertos</small>
+                <strong id="total-abiertos">
+                    {{ tickets|selectattr('Estado', 'equalto', 'Abierto')|list|length }}
+                </strong>
+            </div>
+        </div>
+
+        <div class="kanban-resumen-item">
+            <span class="kanban-resumen-icon progreso">◷</span>
+            <div>
+                <small>En progreso</small>
+                <strong id="total-progreso">
+                    {{ tickets|selectattr('Estado', 'equalto', 'En Progreso')|list|length }}
+                </strong>
+            </div>
+        </div>
+
+        <div class="kanban-resumen-item">
+            <span class="kanban-resumen-icon cerrado">✓</span>
+            <div>
+                <small>Cerrados</small>
+                <strong id="total-cerrados">
+                    {{ tickets|selectattr('Estado', 'equalto', 'Cerrado')|list|length }}
+                </strong>
+            </div>
+        </div>
+
+        <div class="kanban-resumen-total">
+            <span>Total de tickets</span>
+            <strong>{{ tickets|length }}</strong>
+        </div>
+    </section>
+
+    <!-- =====================================
+         TABLERO KANBAN
+    ====================================== -->
+    <div class="kanban"
+         aria-label="Tablero de gestión de tickets">
+        {% for estado in ('Abierto', 'En Progreso', 'Cerrado') %}
+        <section class="kanban-columna kanban-{{ estado|lower|replace(' ', '-') }}"
+                 data-estado="{{ estado }}"
+                 aria-label="Tickets {{ estado }}">
+            <!-- CABECERA DE COLUMNA -->
+            <header class="kanban-columna-cabecera">
+                <div class="kanban-titulo-columna">
+                    {% if estado == 'Abierto' %}
+                    <span class="kanban-estado-icon abierto">▤</span>
+                    {% elif estado == 'En Progreso' %}
+                    <span class="kanban-estado-icon progreso">◷</span>
+                    {% else %}
+                    <span class="kanban-estado-icon cerrado">✓</span>
+                    {% endif %}
+                    <h3>{{ estado }}</h3>
+                </div>
+                <span class="kanban-contador">
+                    {{ tickets|selectattr('Estado', 'equalto', estado)|list|length }}
+                </span>
+            </header>
+
+
+            <!-- TARJETAS -->
+            <div class="kanban-tarjetas">
+                {% for ticket in tickets if ticket.Estado == estado %}
+                <article class="kanban-tarjeta"
+                         draggable="{{ 'false' if current_user.EsCliente else 'true' }}"
+                         {% if not current_user.EsCliente %}tabindex="0" role="link" title="Doble clic para editar el ticket"{% else %}title="Consulta de solo lectura"{% endif %}
+                         data-ticket-id="{{ ticket.IdTicket }}"
+                         {% if not current_user.EsCliente %}data-edit-url="{{ url_for('tickets.editar_ticket', ticket_id=ticket.IdTicket, origen='tablero') }}"{% endif %}
+                         data-estado="{{ estado }}"
+                         data-total-hh="{{ ticket.TotalHH if ticket.TotalHH is not none else '' }}">
+                    <!-- IDENTIFICACIÓN -->
+                    <div class="kanban-tarjeta-top">
+                        <span class="kanban-ticket-id">
+                            #{{ ticket.IdTicket }}
+                        </span>
+                        <span class="kanban-arrastrar"
+                              title="Arrastrar ticket">
+                            ⠿
+                        </span>
+                    </div>
+
+                    <!-- TÍTULO -->
+                    <div class="kanban-tarjeta-titulo">
+                        <strong>{{ ticket.Titulo }}</strong>
+                    </div>
+
+                    <!-- DESCRIPCIÓN -->
+                    <div class="kanban-descripcion">
+                        {{ ticket.Descripcion or 'Sin descripción' }}
+                    </div>
+
+                    <!-- DETALLES -->
+                    <dl class="kanban-detalles">
+                        <div>
+                            <dt>Tipo</dt>
+                            <dd>
+                                {{ ticket.tipo_ticket.NombreTipo
+                                   if ticket.tipo_ticket
+                                   else 'Sin tipo' }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>SLA</dt>
+                            <dd>
+                                {% if ticket.sla_config %}
+                                    {{ etiquetas_sla.get(ticket.sla_config.TipoSla, ticket.sla_config.TipoSla) }}
+                                    · {{ ticket.sla_config.TiempoRespuestaMinutos // 60 }} h{% if ticket.sla_config.TiempoRespuestaMinutos % 60 %} {{ ticket.sla_config.TiempoRespuestaMinutos % 60 }} min{% endif %}
+                                {% else %}
+                                    Sin SLA
+                                {% endif %}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Apertura</dt>
+                            <dd>
+                                {{ ticket.FechaApertura.strftime('%d/%m/%Y')
+                                   if ticket.FechaApertura
+                                   else 'Sin fecha' }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Cierre</dt>
+                            <dd class="kanban-cierre">
+                                {{ ticket.FechaCierre.strftime('%d/%m/%Y')
+                                   if ticket.FechaCierre
+                                   else 'Sin fecha' }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Total HH</dt>
+                            <dd class="kanban-total-hh">
+                                {{ ticket.TotalHH if ticket.TotalHH is not none else 'No ingresadas' }}
+                            </dd>
+                        </div>
+                    </dl>
+                </article>
+                {% endfor %}
+            </div>
+
+            <!-- ZONA VACÍA -->
+            <div class="kanban-vacio">
+                Arrastra un ticket aquí
+            </div>
+        </section>
+        {% endfor %}
+    </div>
 </div>
 
+{% include 'tickets/_modal_cierre.html' %}
+
+<!-- =====================================
+     JAVASCRIPT KANBAN
+====================================== -->
 <script>
-const columnas = document.querySelectorAll(".kanban-columna");
-let tarjetaArrastrada = null;
-let estadoOriginal = null;
+document.addEventListener("DOMContentLoaded", () => {
+    const columnas = document.querySelectorAll(".kanban-columna");
+    let tarjetaArrastrada = null;
+    let estadoOriginal = null;
+    const modalCierre = document.getElementById("modalCierreTicket");
+    const campoTotalHhCierre = document.getElementById("campoTotalHhCierre");
+    const totalHhCierre = document.getElementById("totalHhCierre");
+    const resolucionCierre = document.getElementById("resolucionCierre");
+    const confirmarCierre = document.getElementById("confirmarCierre");
+    const cancelarCierre = document.getElementById("cancelarCierre");
+    let resolverCierre = null;
 
-function actualizarContadores() {
-  columnas.forEach(columna => {
-    columna.querySelector(".kanban-contador").textContent =
-      columna.querySelectorAll(".kanban-tarjeta").length;
-  });
-}
-
-document.querySelectorAll(".kanban-tarjeta").forEach(tarjeta => {
-  tarjeta.addEventListener("dragstart", event => {
-    tarjetaArrastrada = tarjeta;
-    estadoOriginal = tarjeta.dataset.estado;
-    tarjeta.classList.add("arrastrando");
-    event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("text/plain", tarjeta.dataset.ticketId);
-  });
-  tarjeta.addEventListener("dragend", () => {
-    tarjeta.classList.remove("arrastrando");
-    tarjetaArrastrada = null;
-    estadoOriginal = null;
-  });
-});
-
-columnas.forEach(columna => {
-  columna.addEventListener("dragover", event => {
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "move";
-    columna.classList.add("arrastre-activo");
-  });
-  columna.addEventListener("dragleave", () => columna.classList.remove("arrastre-activo"));
-  columna.addEventListener("drop", async event => {
-    event.preventDefault();
-    columna.classList.remove("arrastre-activo");
-    if (!tarjetaArrastrada) return;
-    const nuevoEstado = columna.dataset.estado;
-    if (nuevoEstado === estadoOriginal) return;
-    const tarjeta = tarjetaArrastrada;
-    const estadoAnterior = estadoOriginal;
-    const columnaOriginal = [...columnas].find(item => item.dataset.estado === estadoAnterior);
-    columna.querySelector(".kanban-tarjetas").appendChild(tarjeta);
-    tarjeta.dataset.estado = nuevoEstado;
-    actualizarContadores();
-    try {
-      const respuesta = await fetch(`/ticket/${tarjeta.dataset.ticketId}/estado`, {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({estado: nuevoEstado})
-      });
-      const datos = await respuesta.json();
-      if (!respuesta.ok || !datos.success) throw new Error(datos.mensaje || "No se pudo guardar el estado.");
-      tarjeta.querySelector(".kanban-cierre").textContent = datos.fecha_cierre || "Sin fecha";
-    } catch (error) {
-      columnaOriginal.querySelector(".kanban-tarjetas").appendChild(tarjeta);
-      tarjeta.dataset.estado = estadoAnterior;
-      actualizarContadores();
-      window.alert(error.message);
+    function solicitarDatosCierre(requiereHoras) {
+        campoTotalHhCierre.hidden = !requiereHoras;
+        totalHhCierre.value = "";
+        resolucionCierre.value = "";
+        resolucionCierre.setCustomValidity("");
+        modalCierre.showModal();
+        resolucionCierre.focus();
+        return new Promise(resolve => {
+            resolverCierre = resolve;
+        });
     }
-  });
+
+    function finalizarSolicitudCierre(datos) {
+        if (modalCierre.open) {
+            modalCierre.close();
+        }
+        if (resolverCierre) {
+            const resolver = resolverCierre;
+            resolverCierre = null;
+            resolver(datos);
+        }
+    }
+
+
+    confirmarCierre.addEventListener("click", () => {
+        const resolucion = resolucionCierre.value.trim();
+        if (!resolucion) {
+            resolucionCierre.setCustomValidity(
+                "Debe ingresar la resolución para cerrar el ticket."
+            );
+            resolucionCierre.reportValidity();
+            return;
+        }
+        resolucionCierre.setCustomValidity("");
+
+
+        if (!campoTotalHhCierre.hidden) {
+            if (!totalHhCierre.value) {
+                totalHhCierre.setCustomValidity(
+                    "Debe ingresar el total de HH para cerrar el ticket."
+                );
+                totalHhCierre.reportValidity();
+                return;
+            }
+            if (!totalHhCierre.checkValidity()) {
+                totalHhCierre.reportValidity();
+                return;
+            }
+
+            totalHhCierre.setCustomValidity("");
+        }
+
+
+
+        finalizarSolicitudCierre({
+            observacion_cierre: resolucion,
+            total_hh: campoTotalHhCierre.hidden
+                ? null
+                : totalHhCierre.value
+        });
+    });
+
+    cancelarCierre.addEventListener("click", () => {
+        finalizarSolicitudCierre(null);
+    });
+    modalCierre.addEventListener("cancel", event => {
+        event.preventDefault();
+        finalizarSolicitudCierre(null);
+    });
+
+    function mostrarNotificacion(mensaje) {
+        const notificacion = document.createElement("div");
+        notificacion.className = "tickets-errors flash-notification";
+        notificacion.setAttribute("role", "alert");
+        notificacion.textContent = mensaje;
+        document.querySelector(".kanban-page").prepend(notificacion);
+    }
+
+    // ACTUALIZAR CONTADORES
+    function actualizarContadores() {
+        columnas.forEach(columna => {
+            const estado = columna.dataset.estado;
+            const cantidad = columna.querySelectorAll(
+                ".kanban-tarjeta"
+            ).length;
+            columna.querySelector(".kanban-contador").textContent = cantidad;
+            const resumen = {
+                "Abierto": "total-abiertos",
+                "En Progreso": "total-progreso",
+                "Cerrado": "total-cerrados"
+            };
+            document.getElementById(resumen[estado]).textContent = cantidad;
+        });
+    }
+
+    // INICIAR ARRASTRE
+    document.querySelectorAll(".kanban-tarjeta").forEach(tarjeta => {
+        tarjeta.addEventListener("dblclick", () => {
+            if (tarjeta.dataset.editUrl) {
+                window.location.assign(tarjeta.dataset.editUrl);
+            }
+        });
+        tarjeta.addEventListener("keydown", event => {
+            if (event.key === "Enter" && tarjeta.dataset.editUrl) {
+                event.preventDefault();
+                window.location.assign(tarjeta.dataset.editUrl);
+            }
+        });
+
+        tarjeta.addEventListener("dragstart", event => {
+            tarjetaArrastrada = tarjeta;
+            estadoOriginal = tarjeta.dataset.estado;
+            tarjeta.classList.add("arrastrando");
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData(
+                "text/plain",
+                tarjeta.dataset.ticketId
+            );
+
+        });
+
+        tarjeta.addEventListener("dragend", () => {
+            tarjeta.classList.remove("arrastrando");
+            columnas.forEach(columna => {
+                columna.classList.remove("arrastre-activo");
+            });
+            tarjetaArrastrada = null;
+            estadoOriginal = null;
+        });
+    });
+
+    // CONFIGURAR COLUMNAS
+    columnas.forEach(columna => {
+        columna.addEventListener("dragover", event => {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "move";
+            columna.classList.add("arrastre-activo");
+        });
+
+        columna.addEventListener("dragleave", event => {
+            if (!columna.contains(event.relatedTarget)) {
+                columna.classList.remove("arrastre-activo");
+            }
+        });
+
+        // SOLTAR TARJETA
+        columna.addEventListener("drop", async event => {
+            event.preventDefault();
+            columna.classList.remove("arrastre-activo");
+            if (!tarjetaArrastrada) return;
+            const nuevoEstado = columna.dataset.estado;
+            if (nuevoEstado === estadoOriginal) return;
+            const tarjeta = tarjetaArrastrada;
+            const estadoAnterior = estadoOriginal;
+            const columnaOriginal = [...columnas].find(
+                item => item.dataset.estado === estadoAnterior
+            );
+            const contenedorOriginal = columnaOriginal.querySelector(
+                ".kanban-tarjetas"
+            );
+            const contenedorNuevo = columna.querySelector(
+                ".kanban-tarjetas"
+            );
+            let datosCierre = {};
+            if (nuevoEstado === "Cerrado") {
+                const totalHhActual = tarjeta.dataset.totalHh.trim();
+                const datosSolicitados = await solicitarDatosCierre(
+                    !totalHhActual
+                );
+                if (!datosSolicitados) return;
+                datosCierre = datosSolicitados;
+            }
+            let observacionReapertura = "";
+            if (
+                estadoAnterior === "Cerrado" &&
+                ["Abierto", "En Progreso"].includes(nuevoEstado)
+            ) {
+                const observacion = window.prompt(
+                    "Ingresa la observación que respalda la reapertura del ticket:",
+                    ""
+                );
+                if (observacion === null) return;
+                observacionReapertura = observacion.trim();
+                if (!observacionReapertura) {
+                    window.alert(
+                        "La observación es obligatoria para reabrir el ticket."
+                    );
+                    return;
+                }
+            }
+
+            // ACTUALIZACIÓN VISUAL
+            contenedorNuevo.appendChild(tarjeta);
+            tarjeta.dataset.estado = nuevoEstado;
+            actualizarContadores();
+
+            // ACTUALIZAR EN SERVIDOR
+            try {
+
+                const respuesta = await fetch(
+                    `/ticket/${tarjeta.dataset.ticketId}/estado`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            estado: nuevoEstado,
+                            observacion_reapertura: observacionReapertura,
+                            ...datosCierre
+                        })
+                    }
+                );
+
+                const datos = await respuesta.json();
+                if (!respuesta.ok || !datos.success) {
+                    throw new Error(
+                        datos.mensaje || "No se pudo guardar el estado."
+                    );
+                }
+
+                // ACTUALIZAR FECHA DE CIERRE
+                tarjeta.querySelector(
+                    ".kanban-cierre"
+                ).textContent = datos.fecha_cierre || "Sin fecha";
+                if (datos.total_hh !== null) {
+                    tarjeta.dataset.totalHh = datos.total_hh;
+                    tarjeta.querySelector(
+                        ".kanban-total-hh"
+                    ).textContent = datos.total_hh;
+                }
+
+                // CONFIRMACIÓN VISUAL
+                tarjeta.classList.add("kanban-actualizado");
+                setTimeout(() => {
+                    tarjeta.classList.remove("kanban-actualizado");
+                }, 1000);
+
+            } catch (error) {
+                // REVERTIR CAMBIO SI FALLA EL SERVIDOR
+                contenedorOriginal.appendChild(tarjeta);
+                tarjeta.dataset.estado = estadoAnterior;
+                actualizarContadores();
+                mostrarNotificacion(error.message);
+            }
+        });
+    });
+
+    actualizarContadores();
 });
 </script>
+<script src="{{ url_for('static', filename='js/ticket_user_filter.js') }}"></script>
 {% endblock %}

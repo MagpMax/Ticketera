@@ -21,17 +21,13 @@
                 <span>＋</span> Crear empresa
             </a>
 
-            <a class="usuarios-btn usuarios-btn-secondary"
-               href="{{ url_for('maintenance.index') }}">
-                ← Volver
-            </a>
         </div>
     </div>
 
     <!-- Mensajes -->
     {% with mensajes = get_flashed_messages(with_categories=true) %}
         {% for categoria, mensaje in mensajes %}
-            <div class="usuarios-alert {{ categoria }}">
+            <div class="usuarios-alert flash-notification {{ categoria }}">
                 {{ mensaje }}
             </div>
         {% endfor %}
@@ -43,7 +39,7 @@
 
         <div>
             <strong>Empresas registradas</strong>
-            <span>Administración de empresas y asignaciones de usuarios</span>
+
         </div>
 
         <div class="usuarios-summary-count">
@@ -57,7 +53,7 @@
         <div class="usuarios-table-heading">
             <div>
                 <h3>Listado de empresas</h3>
-                <p>Empresas disponibles para asignación dentro del sistema.</p>
+
             </div>
 
             <span class="usuarios-table-label">EMPRESAS</span>
