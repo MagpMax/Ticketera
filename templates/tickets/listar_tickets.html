@@ -31,7 +31,7 @@
         </div>
 
     </header>
-
+<br>
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
         {% for category, message in messages %}
@@ -55,6 +55,8 @@
         </ul>
     </div>
     {% endif %}
+
+    <div class="tickets-layout">
 
     <section class="tickets-filter-card">
         <div class="tickets-section-heading">
@@ -162,18 +164,7 @@
         </form>
     </section>
 
-    {% if (current_user.EsAdministrador or current_user.EsCliente) and not errores %}
-    <section class="tickets-export-bar">
-        <div>
-            <strong>Exportar resultados</strong>
-
-        </div>
-        <div class="tickets-export-actions">
-            <a class="export-excel" href="{{ exportar_excel_url }}">Excel</a>
-            <a class="export-csv" href="{{ exportar_csv_url }}">CSV</a>
-        </div>
-    </section>
-    {% endif %}
+  
 
     <section class="tickets-results-card">
         <div class="tickets-results-heading">
@@ -182,9 +173,19 @@
 
             </div>
             {% if paginacion %}
-            <span class="tickets-count">{{ paginacion.total }} tickets</span>
+            <span class="tickets-count" aria-label="{{ paginacion.total }} tickets">
+                <strong>{{ paginacion.total }}</strong>
+                <span>tickets</span>
+            </span>
             {% endif %}
         </div>
+
+        {% if (current_user.EsAdministrador or current_user.EsCliente) and not errores %}
+        <div class="tickets-export-actions" aria-label="Exportar resultados">
+            <a class="export-excel" href="{{ exportar_excel_url }}" title="Exportar a Excel">Excel</a>
+            <a class="export-csv" href="{{ exportar_csv_url }}" title="Exportar a CSV">CSV</a>
+        </div>
+        {% endif %}
 
         {% if tickets %}
         <div class="tickets-table-wrapper">
@@ -309,8 +310,6 @@
             {% endif %}
         </div>
         {% endif %}
-    </section>
-
     {% if paginacion and paginacion.total %}
     <nav class="tickets-pagination" aria-label="Paginación de tickets">
         <div class="pagination-summary">
@@ -339,6 +338,11 @@
         </div>
     </nav>
     {% endif %}
+
+    </section>
+
+    </div><!-- /.tickets-layout -->
+
 
 </div>
 
@@ -392,5 +396,140 @@
 <script src="{{ url_for('static', filename='js/ticket_user_filter.js') }}"></script>
 {# Inicia la actualización en vivo de los contadores SLA del listado. #}
 <script src="{{ url_for('static', filename='js/sla_contador.js') }}"></script>
+
+
+<style>
+/* Vista compacta: aprovechar el alto disponible y mostrar los 10 tickets
+   más la paginación en una pantalla de escritorio estándar. */
+.container.contenedor-tickets {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+.contenedor-tickets .tickets-page {
+    margin: 0 !important;
+    padding: 2px 0 6px !important;
+}
+
+.contenedor-tickets .tickets-header {
+    margin: 0 0 7px !important;
+}
+
+.contenedor-tickets .tickets-header h2 {
+    margin: 1px 0 2px !important;
+    font-size: 24px !important;
+    line-height: 1.15 !important;
+}
+
+.contenedor-tickets .tickets-header p {
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+}
+
+.contenedor-tickets .tickets-layout {
+    gap: 10px !important;
+}
+
+.contenedor-tickets .tickets-filter-card {
+    padding: 11px !important;
+}
+
+.contenedor-tickets .tickets-section-heading {
+    gap: 7px !important;
+    margin-bottom: 9px !important;
+}
+
+.contenedor-tickets .tickets-section-icon {
+    flex-basis: 29px !important;
+    width: 29px !important;
+    height: 29px !important;
+}
+
+.contenedor-tickets .tickets-filter-grid {
+    gap: 7px !important;
+}
+
+.contenedor-tickets .tickets-field {
+    gap: 3px !important;
+}
+
+.contenedor-tickets .tickets-field input,
+.contenedor-tickets .tickets-field select {
+    height: 31px !important;
+    font-size: 10px !important;
+}
+
+.contenedor-tickets .tickets-filter-actions {
+    margin-top: 9px !important;
+    padding-top: 8px !important;
+}
+
+.contenedor-tickets .tickets-filter-actions > div {
+    gap: 5px !important;
+}
+
+.contenedor-tickets .tickets-clear-button,
+.contenedor-tickets .tickets-search-button {
+    min-height: 29px !important;
+    padding: 5px 8px !important;
+}
+
+.contenedor-tickets .tickets-results-card {
+    padding-top: 9px !important;
+}
+
+.contenedor-tickets .tickets-results-heading {
+    padding: 0 14px 7px !important;
+}
+
+.contenedor-tickets .tickets-results-heading h3 {
+    font-size: 17px !important;
+}
+
+.contenedor-tickets .tickets-count {
+    padding: 4px 12px !important;
+}
+
+.contenedor-tickets .tickets-count strong {
+    font-size: 26px !important;
+}
+
+.contenedor-tickets .tickets-export-actions {
+    padding: 0 14px 7px !important;
+}
+
+.contenedor-tickets .tickets-export-actions a {
+    min-height: 29px !important;
+    padding: 5px 11px !important;
+}
+
+.contenedor-tickets .tickets-data-table th {
+    height: 34px !important;
+    padding: 6px 8px !important;
+}
+
+.contenedor-tickets .tickets-data-table td {
+    padding: 6px 8px !important;
+    line-height: 1.2 !important;
+}
+
+.contenedor-tickets .tickets-pagination {
+    padding: 7px 14px !important;
+}
+
+.contenedor-tickets .pagination-links a,
+.contenedor-tickets .pagination-links span {
+    min-height: 26px !important;
+    min-width: 26px !important;
+    padding: 3px 7px !important;
+}
+
+/* En pantallas pequeñas se mantiene el desplazamiento natural. */
+@media (max-width: 900px) {
+    .contenedor-tickets .tickets-page {
+        padding: 8px 0 12px !important;
+    }
+}
+</style>
 
 {% endblock %}

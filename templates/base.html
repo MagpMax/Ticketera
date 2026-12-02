@@ -16,6 +16,9 @@
     <link rel="stylesheet"
           href="{{ url_for('static', filename='css/style_blanco.css') }}">
 
+    <link rel="stylesheet"
+      href="{{ url_for('static', filename='css/tickets.css') }}">
+
     {% block extra_head %}{% endblock %}
 </head>
 
@@ -123,6 +126,18 @@
             <span class="internal-option-icon cyan">⚙</span>
             <span class="internal-option-text">
                 <strong>Mantención de tablas y parámetros</strong>
+                <small>Administración del sistema</small>
+            </span>
+        </a>
+        {% endif %}
+
+        {% if current_user.EsAdministrador %}
+        <a href="{{ url_for('informes.pagina_informes') }}"
+           class="internal-option">
+
+            <span class="internal-option-icon cyan">⚙</span>
+            <span class="internal-option-text">
+                <strong>Generación de Informes</strong>
                 <small>Administración del sistema</small>
             </span>
         </a>

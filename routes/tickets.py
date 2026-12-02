@@ -43,7 +43,7 @@ ticket_bp = Blueprint(
 
 ESTADOS_EDITABLES = {"Abierto", "En Progreso"}
 ESTADOS_VALIDOS = ("Abierto", "En Progreso", "Cerrado")
-TICKETS_POR_PAGINA = 20
+TICKETS_POR_PAGINA = 10
 CAMPOS_TICKET = (
     "fecha_apertura",
     "fecha_cierre",

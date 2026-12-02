@@ -371,3 +371,442 @@
         gap: 6px !important;
     }
 }
+
+/* =========================================================
+   ABENIS - TEMA CLARO
+   Página: Consulta y seguimiento de tickets
+========================================================= */
+
+body:has(.tickets-page) {
+    background: #f3f6f8 !important;
+}
+
+body:has(.tickets-page) .container.contenedor-tickets {
+    background: #f3f6f8 !important;
+}
+
+body:has(.tickets-page) .page-content {
+    background: transparent !important;
+    color: #263445 !important;
+}
+
+.tickets-page {
+    max-width: 1600px !important;
+    width: 100%;
+    margin: 0 auto;
+    padding: 22px 18px 40px !important;
+    color: #263445 !important;
+}
+
+/* ENCABEZADO */
+
+.tickets-header {
+    margin-bottom: 22px !important;
+}
+
+.ticket-eyebrow {
+    color: #3d8d18 !important;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+}
+
+.tickets-header h2 {
+    color: #18324a !important;
+    font-size: 27px;
+    font-weight: 750;
+}
+
+.tickets-header p {
+    color: #718093 !important;
+}
+
+/* TARJETAS */
+
+.tickets-filter-card,
+.tickets-results-card {
+    background: #ffffff !important;
+    border: 1px solid #dfe6eb !important;
+    border-radius: 11px !important;
+    box-shadow: 0 3px 12px rgba(24,50,74,.055) !important;
+}
+
+.tickets-filter-card {
+    padding: 22px !important;
+    margin-bottom: 17px !important;
+}
+
+.tickets-section-heading,
+.tickets-results-heading {
+    margin-bottom: 20px;
+}
+
+.tickets-section-icon {
+    background: #edf5e5 !important;
+    color: #3d8d18 !important;
+}
+
+.tickets-section-heading h3,
+.tickets-results-heading h3 {
+    color: #18324a !important;
+}
+
+.tickets-section-heading p,
+.tickets-results-heading p {
+    color: #718093 !important;
+}
+
+/* FILTROS */
+
+.tickets-filter-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 17px 18px;
+}
+
+.tickets-field label {
+    color: #34475b !important;
+    font-weight: 700;
+}
+
+.tickets-field input,
+.tickets-field select {
+    color: #263445 !important;
+    background: #ffffff !important;
+    border: 1px solid #ccd6df !important;
+    border-radius: 7px !important;
+    height: 40px;
+}
+
+.tickets-field input[type="date"] {
+    color-scheme: light !important;
+}
+
+.tickets-field input:focus,
+.tickets-field select:focus {
+    border-color: #80bd16 !important;
+    box-shadow: 0 0 0 3px rgba(128,189,22,.13) !important;
+}
+
+/* BOTONES */
+
+.tickets-filter-actions {
+    border-top: 1px solid #e7ecef !important;
+}
+
+.tickets-clear-button {
+    background: #ffffff !important;
+    color: #526477 !important;
+    border: 1px solid #ccd6df !important;
+}
+
+.tickets-clear-button:hover {
+    background: #f3f6f8 !important;
+    color: #18324a !important;
+}
+
+.tickets-search-button {
+    background: #3d8d18 !important;
+    color: #ffffff !important;
+    border: 1px solid #3d8d18 !important;
+}
+
+.tickets-search-button:hover {
+    background: #327614 !important;
+}
+
+/* EXPORTACIÓN */
+
+.tickets-export-bar {
+    background: #ffffff !important;
+    border: 1px solid #dfe6eb !important;
+    border-radius: 9px !important;
+    box-shadow: 0 3px 12px rgba(24,50,74,.04) !important;
+    margin: 16px 0 !important;
+}
+
+.tickets-export-bar strong {
+    color: #18324a !important;
+}
+
+.tickets-export-bar small {
+    color: #718093 !important;
+}
+
+.export-excel {
+    color: #28733a !important;
+    background: #e9f5e8 !important;
+    border-color: #c7e5c4 !important;
+}
+
+.export-csv {
+    color: #315d83 !important;
+    background: #edf3f8 !important;
+    border-color: #cbd9e5 !important;
+}
+
+/* RESULTADOS */
+
+.tickets-results-card {
+    padding: 19px 0 0 !important;
+    overflow: hidden;
+}
+
+.tickets-results-heading {
+    padding: 0 20px 16px !important;
+}
+
+.tickets-count {
+    background: #edf5e5 !important;
+    border: 1px solid #d5e8c6 !important;
+    color: #3d8d18 !important;
+}
+
+/* TABLA */
+
+.tickets-table-wrapper {
+    border-top: 1px solid #e1e7ec !important;
+}
+
+.tickets-data-table {
+    background: #ffffff !important;
+    border-collapse: collapse;
+}
+
+.tickets-data-table thead,
+.tickets-data-table th {
+    background: #edf4e7 !important;
+}
+
+.tickets-data-table th {
+    color: #34475b !important;
+    border-bottom: 1px solid #d8e4d0 !important;
+}
+
+.tickets-data-table td {
+    color: #34475b !important;
+    border-bottom: 1px solid #e8edf0 !important;
+}
+
+.tickets-data-table tbody tr,
+.tickets-data-table tbody tr:nth-child(even) {
+    background: #ffffff !important;
+}
+
+.tickets-data-table tbody tr:nth-child(even) {
+    background: #f8faf7 !important;
+}
+
+.tickets-data-table tbody tr:hover {
+    background: #f0f7e9 !important;
+}
+
+.ticket-sort-link {
+    color: #34475b !important;
+}
+
+.ticket-sort-link:hover,
+.ticket-sort-link.is-active,
+.ticket-sort-indicator {
+    color: #3d8d18 !important;
+}
+
+.ticket-sort-neutral {
+    color: #9aa8b4 !important;
+}
+
+/* DATOS */
+
+.ticket-number {
+    color: #3d8d18 !important;
+}
+
+.ticket-title-cell strong {
+    color: #18324a !important;
+}
+
+.ticket-description-cell {
+    color: #617080 !important;
+}
+
+.ticket-date-cell {
+    color: #526477 !important;
+}
+
+/* ESTADOS */
+
+.status-open {
+    color: #2466a0 !important;
+    background: #eaf3fb !important;
+    border: 1px solid #c9dff2 !important;
+}
+
+.status-open .status-dot {
+    background: #3987c9 !important;
+}
+
+.status-progress {
+    color: #28733a !important;
+    background: #e9f5e8 !important;
+    border: 1px solid #c7e5c4 !important;
+}
+
+.status-progress .status-dot {
+    background: #43a653 !important;
+}
+
+.status-closed {
+    color: #70439a !important;
+    background: #f3edfa !important;
+    border: 1px solid #dfd0ef !important;
+}
+
+.status-closed .status-dot {
+    background: #9464bf !important;
+}
+
+.status-default {
+    color: #526477 !important;
+    background: #f0f3f5 !important;
+    border: 1px solid #d9e0e5 !important;
+}
+
+.status-default .status-dot {
+    background: #8493a0 !important;
+}
+
+/* EDICIÓN */
+
+.ticket-edit-button {
+    color: #327614 !important;
+    background: #edf5e5 !important;
+    border: 1px solid #cfe4bd !important;
+}
+
+.ticket-edit-button:hover {
+    color: #ffffff !important;
+    background: #3d8d18 !important;
+}
+
+/* SIN RESULTADOS */
+
+.tickets-empty {
+    background: #ffffff !important;
+    border-top: 1px solid #e1e7ec !important;
+}
+
+.tickets-empty-icon {
+    background: #edf5e5 !important;
+    color: #3d8d18 !important;
+}
+
+.tickets-empty h3 {
+    color: #18324a !important;
+}
+
+.tickets-empty p {
+    color: #718093 !important;
+}
+
+/* NOTIFICACIONES */
+
+.tickets-errors {
+    color: #923b36 !important;
+    background: #fff1f0 !important;
+    border: 1px solid #f0c7c4 !important;
+    border-left: 4px solid #d9534f !important;
+}
+
+/* PAGINACIÓN */
+
+.tickets-pagination {
+    background: #ffffff !important;
+    border: 1px solid #dfe6eb !important;
+}
+
+.pagination-summary {
+    color: #617080 !important;
+}
+
+.pagination-links a,
+.pagination-links span {
+    color: #526477 !important;
+    background: #ffffff !important;
+    border: 1px solid #d9e0e5 !important;
+}
+
+.pagination-links a:hover {
+    color: #327614 !important;
+    background: #edf5e5 !important;
+}
+
+.pagination-links .pagination-current {
+    color: #ffffff !important;
+    background: #3d8d18 !important;
+    border-color: #3d8d18 !important;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1000px) {
+    .tickets-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 650px) {
+    .tickets-page {
+        padding: 12px 7px 25px !important;
+    }
+
+    .tickets-filter-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .tickets-filter-card {
+        padding: 16px !important;
+    }
+
+    .tickets-filter-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .tickets-pagination {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+/* =========================================================
+   CORRECCIÓN DE TEMA CLARO - PÁGINA INFORMES
+========================================================= */
+
+html,
+body {
+    background: #f4f7f8 !important;
+    color: #263445 !important;
+}
+
+.container.contenedor-informes {
+    background: #f4f7f8 !important;
+    color: #263445 !important;
+    min-height: calc(100vh - 85px);
+}
+
+.contenedor-informes .page-content,
+.contenedor-informes .informes-page {
+    background: #f4f7f8 !important;
+    color: #263445 !important;
+}
+
+.contenedor-informes .informes-header h2,
+.contenedor-informes .informes-header p {
+    color: #18324a !important;
+}
+
+.contenedor-informes .informes-panel,
+.contenedor-informes .informe-vista-header,
+.contenedor-informes .informe-contenido {
+    background: #ffffff !important;
+    color: #263445 !important;
+}

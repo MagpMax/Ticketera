@@ -1,0 +1,413 @@
+    background: #e9f5e8 !important;
+    border: 1px solid #b9d9b3 !important;
+}
+
+.tickets-export-actions .export-csv {
+    color: #315d83 !important;
+    background: #edf3f8 !important;
+    border: 1px solid #cbd9e5 !important;
+}
+
+.tickets-export-actions a:hover {
+    filter: brightness(.97);
+    transform: translateY(-1px);
+}
+
+/* Tabla: utiliza todo el ancho del panel derecho */
+.tickets-table-wrapper {
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    border-top: 1px solid #e1e7ec !important;
+}
+
+.tickets-data-table {
+    width: 100% !important;
+    min-width: 980px;
+    margin: 0;
+    border-collapse: collapse;
+    background: #fff !important;
+}
+
+.tickets-data-table thead,
+.tickets-data-table th {
+    color: #34475b !important;
+    background: #edf4e7 !important;
+}
+
+.tickets-data-table th {
+    height: 43px;
+    padding: 9px 10px;
+    border-bottom: 1px solid #d8e4d0 !important;
+    font-size: 10px;
+    white-space: nowrap;
+}
+
+.tickets-data-table td {
+    padding: 10px;
+    color: #34475b !important;
+    background: transparent;
+    border-bottom: 1px solid #e8edf0 !important;
+    font-size: 10px;
+    vertical-align: middle;
+}
+
+.tickets-data-table tbody tr {
+    background: #fff !important;
+}
+
+.tickets-data-table tbody tr:nth-child(even) {
+    background: #f8faf7 !important;
+}
+
+.tickets-data-table tbody tr:hover {
+    background: #f0f7e9 !important;
+}
+
+.ticket-number {
+    color: #327614 !important;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.ticket-title-cell strong {
+    color: #18324a !important;
+}
+
+.ticket-description-cell,
+.ticket-date-cell {
+    color: #526477 !important;
+}
+
+.ticket-sort-link {
+    color: #34475b !important;
+    text-decoration: none;
+}
+
+.ticket-sort-link:hover,
+.ticket-sort-link.is-active,
+.ticket-sort-indicator {
+    color: #3d8d18 !important;
+}
+
+.ticket-sort-neutral {
+    color: #9aa8b4 !important;
+}
+
+/* Estados */
+.status-open {
+    color: #2466a0 !important;
+    background: #eaf3fb !important;
+    border: 1px solid #c9dff2 !important;
+}
+.status-progress {
+    color: #28733a !important;
+    background: #e9f5e8 !important;
+    border: 1px solid #c7e5c4 !important;
+}
+.status-closed {
+    color: #70439a !important;
+    background: #f3edfa !important;
+    border: 1px solid #dfd0ef !important;
+}
+.status-default {
+    color: #526477 !important;
+    background: #f0f3f5 !important;
+    border: 1px solid #d9e0e5 !important;
+}
+
+/* SLA: conserva los colores de semáforo del script */
+.sla-countdown {
+    white-space: nowrap;
+}
+
+/* Estado vacío y paginación */
+.tickets-empty {
+    padding: 35px 15px;
+    color: #617080 !important;
+    background: #fff !important;
+    border-top: 1px solid #e1e7ec !important;
+    text-align: center;
+}
+
+.tickets-empty h3 {
+    color: #18324a !important;
+}
+
+.tickets-empty p {
+    color: #718093 !important;
+}
+
+.tickets-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    margin: 0 !important;
+    padding: 13px 18px;
+    background: #fff !important;
+    border-top: 1px solid #e1e7ec !important;
+}
+
+.pagination-summary {
+    color: #617080 !important;
+    font-size: 11px;
+}
+
+.pagination-links {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+/* =========================================================
+   TICKETERABENIS - DISTRIBUCIÓN 15% / 85%
+   Consulta de tickets - Tema claro
+========================================================= */
+
+/* Aprovechar el ancho completo */
+body:has(.tickets-page) .container.contenedor-tickets {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+body:has(.tickets-page) .page-content {
+    width: 100% !important;
+    max-width: none !important;
+    padding: 16px 20px 30px !important;
+    margin: 0 !important;
+}
+
+/* Página completa */
+.tickets-page {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box;
+}
+
+/* Encabezado */
+.tickets-header {
+    margin-bottom: 18px !important;
+}
+
+/* DOS COLUMNAS */
+.tickets-layout {
+    display: grid !important;
+    grid-template-columns: minmax(210px, 15%) minmax(0, 1fr) !important;
+    align-items: start;
+    gap: 16px;
+    width: 100% !important;
+    max-width: none !important;
+}
+
+/* COLUMNA IZQUIERDA: FILTROS */
+.tickets-filter-card {
+    width: 100% !important;
+    min-width: 0;
+    margin: 0 !important;
+    padding: 16px !important;
+    background: #ffffff !important;
+    border: 1px solid #dfe6eb !important;
+    border-radius: 10px !important;
+    box-sizing: border-box;
+}
+
+/* Filtros en disposición vertical */
+.tickets-filter-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    grid-template-columns: none !important;
+    gap: 13px !important;
+}
+
+.tickets-field {
+    width: 100% !important;
+    min-width: 0;
+}
+
+.tickets-field input,
+.tickets-field select {
+    width: 100% !important;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.tickets-section-heading {
+    align-items: flex-start;
+    margin-bottom: 18px !important;
+}
+
+.tickets-section-heading h3 {
+    font-size: 14px !important;
+}
+
+.tickets-section-heading p {
+    font-size: 10px !important;
+}
+
+.tickets-filter-actions {
+    display: flex !important;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 13px;
+}
+
+.tickets-filter-actions > div {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+}
+
+.tickets-filter-actions > div > * {
+    width: 100%;
+    min-height: 35px;
+    justify-content: center;
+    text-align: center;
+}
+
+/* COLUMNA DERECHA: RESULTADOS */
+.tickets-results-card {
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 18px !important;
+    overflow: hidden;
+    background: #ffffff !important;
+    border: 1px solid #dfe6eb !important;
+    border-radius: 10px !important;
+    box-sizing: border-box;
+}
+
+/* Encabezado de resultados */
+.tickets-results-heading {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin: 0 0 12px !important;
+    padding: 0 !important;
+}
+
+.tickets-results-heading h3 {
+    color: #18324a !important;
+    font-size: 17px !important;
+    margin: 0;
+}
+
+/* CONTADOR DESTACADO */
+.tickets-count {
+    display: inline-flex !important;
+    align-items: baseline;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 17px !important;
+    background: #edf5e5 !important;
+    border: 1px solid #cfe4bd !important;
+    border-radius: 10px !important;
+    color: #327614 !important;
+    white-space: nowrap;
+}
+
+.tickets-count strong {
+    font-size: 27px !important;
+    line-height: 1;
+    font-weight: 800 !important;
+}
+
+.tickets-count span {
+    font-size: 12px !important;
+    font-weight: 700;
+}
+
+/* SOLO LOS BOTONES EXCEL Y CSV DEBAJO DEL CONTADOR */
+.tickets-export-actions {
+    display: flex !important;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin: 0 0 14px !important;
+    padding: 0 !important;
+}
+
+.tickets-export-actions a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 65px;
+    min-height: 32px;
+    padding: 6px 13px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.tickets-export-actions .export-excel {
+    background: #e9f5e8 !important;
+    color: #28733a !important;
+    border: 1px solid #b9d9b3 !important;
+}
+
+.tickets-export-actions .export-csv {
+    background: #edf3f8 !important;
+    color: #315d83 !important;
+    border: 1px solid #cbd9e5 !important;
+}
+
+/* TABLA: ocupar todo el ancho de resultados */
+.tickets-table-wrapper {
+    width: 100% !important;
+    max-width: none !important;
+    overflow-x: auto;
+    border-top: 1px solid #e1e7ec !important;
+}
+
+.tickets-data-table {
+    width: 100% !important;
+    min-width: 950px;
+    table-layout: auto;
+}
+
+/* PAGINACIÓN */
+.tickets-pagination {
+    width: 100% !important;
+    margin-top: 14px !important;
+    box-sizing: border-box;
+}
+
+/* RESPONSIVE: en pantallas pequeñas, filtros arriba */
+@media (max-width: 900px) {
+    body:has(.tickets-page) .page-content {
+        padding: 12px !important;
+    }
+
+    .tickets-layout {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    .tickets-filter-grid {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+
+    .tickets-filter-actions > div {
+        flex-direction: row;
+    }
+}
+
+@media (max-width: 550px) {
+    .tickets-filter-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .tickets-results-card {
+        padding: 12px !important;
+    }
+}

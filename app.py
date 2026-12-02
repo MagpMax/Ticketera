@@ -17,6 +17,8 @@ from routes.home import home_bp
 from routes.maintenance import maintenance_bp
 from routes.estadisticas import estadisticas_bp
 from routes.tickets import ticket_bp
+from routes.informes import informes_bp
+
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -37,6 +39,7 @@ app.register_blueprint(home_bp)
 app.register_blueprint(ticket_bp)
 app.register_blueprint(maintenance_bp)
 app.register_blueprint(estadisticas_bp)
+app.register_blueprint(informes_bp)
 
 with app.app_context():
     db.create_all()

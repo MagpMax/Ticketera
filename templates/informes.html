@@ -1,0 +1,528 @@
+{% extends 'base.html' %}
+
+{% block title %}Informes | Sistema de Tickets{% endblock %}
+{% block container_class %}contenedor-informes{% endblock %}
+
+{% block content %}
+<div class="informes-page">
+    <header class="informes-header">
+        <div>
+            <span class="informes-eyebrow">REPORTABILIDAD</span>
+            <h2>Informes</h2>
+            <p>Selecciona el período que deseas consultar y genera el informe.</p>
+        </div>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="informes-alerta {{ category }}" role="status">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <main class="informes-layout">
+        <!-- Columna izquierda: parámetros del informe -->
+        <aside class="informes-panel filtros-informe">
+            <div class="informes-panel-heading">
+                <div class="informes-icono" aria-hidden="true">▤</div>
+                <div>
+                    <h3>Parámetros del informe</h3>
+                    <p>Define el período que deseas generar.</p>
+                </div>
+            </div>
+
+            <form method="get"
+                  action="{{ url_for('informes.pagina_informes') }}"
+                  class="informes-form">
+                <div class="informe-campo">
+                    <label for="empresa_id">Cliente</label>
+                    <select id="empresa_id" name="empresa_id" required>
+                        <option value="">Selecciona un cliente</option>
+                        {% for empresa in empresas %}
+                            <option value="{{ empresa.IdEmpresa }}"
+                                {% if empresa_id == empresa.IdEmpresa|string %}selected{% endif %}>
+                                {{ empresa.NombreEmpresa }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <fieldset class="informe-campo informe-grupos">
+                    <legend>Grupos de trabajo</legend>
+                    <div id="grupos-trabajo" class="informe-grupos-lista"
+                         aria-live="polite">
+                        <span class="informe-grupos-vacio">Selecciona un cliente para ver sus grupos.</span>
+                    </div>
+                </fieldset>
+
+                <div class="informe-campo">
+                    <label for="anio">Año</label>
+                    <select id="anio" name="anio" required>
+                        {# El backend actual entrega anios=2026 (un entero), no una lista. #}
+                        {% set anio_base = anios|default(2026, true)|int %}
+                        {% for anio_opcion in range(anio_base, anio_base - 6, -1) %}
+                            <option value="{{ anio_opcion }}"
+                                {% if (anio|default(request.args.get('anio', anio_base), true))|int == anio_opcion %}selected{% endif %}>
+                                {{ anio_opcion }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="informe-campo">
+                    <label for="mes">Mes</label>
+                    <select id="mes" name="mes" required>
+                        {% set meses_lista = [
+                            (1, 'Enero'), (2, 'Febrero'), (3, 'Marzo'),
+                            (4, 'Abril'), (5, 'Mayo'), (6, 'Junio'),
+                            (7, 'Julio'), (8, 'Agosto'), (9, 'Septiembre'),
+                            (10, 'Octubre'), (11, 'Noviembre'), (12, 'Diciembre')
+                        ] %}
+                        {% for numero, nombre in meses_lista %}
+                            <option value="{{ '%02d'|format(numero) }}"
+                                {% if (mes|default(request.args.get('mes', '')))|string == ('%02d'|format(numero)) %}selected{% endif %}>
+                                {{ nombre }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <button type="submit" class="informe-generar-btn">
+                    <span aria-hidden="true">▣</span>
+                    Generar informe
+                </button>
+            </form>
+            <p class="informe-ayuda">El informe se mostrará en el panel de la derecha.</p>
+        </aside>
+
+        <!-- Columna derecha: área de visualización del informe -->
+        <section class="informes-panel informe-vista" aria-label="Vista previa del informe">
+            <div class="informe-vista-header">
+                <div>
+                    <h3>Vista del informe</h3>
+                    <p>
+                        {% if anio|default(request.args.get('anio')) and mes|default(request.args.get('mes')) %}
+                            Período seleccionado:
+                            <strong>{{ mes|default(request.args.get('mes')) }}/{{ anio|default(request.args.get('anio')) }}</strong>
+                        {% else %}
+                            Vista inicial
+                        {% endif %}
+                    </p>
+                </div>
+                {% if informe_generado|default(false) %}
+                    <span class="informe-estado">Generado</span>
+                {% endif %}
+            </div>
+
+            <div class="informe-contenido">
+                {% if vista_informe is defined and vista_informe %}
+                    {{ vista_informe|safe }}
+                {% elif informe_generado|default(false) %}
+                    <div class="informe-vacio">
+                        <div class="informe-vacio-icono">▤</div>
+                        <h4>Informe solicitado</h4>
+                        <p>La consulta fue recibida. Incorpora aquí la vista o el contenido generado desde la ruta <code>informes.pagina_informes</code>.</p>
+                    </div>
+                {% else %}
+                    <div class="informe-vacio">
+                        <div class="informe-vacio-icono">▤</div>
+                        <h4>Vista inicial del informe</h4>
+                        <p>Selecciona un año y un mes en el panel izquierdo y presiona <strong>Generar informe</strong>.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </section>
+    </main>
+</div>
+
+<style>
+.contenedor-informes {
+    padding-top: 0 !important;
+}
+
+/* Mantiene el contenido alineado y separado de los bordes,
+   siguiendo el espaciado de la página de Tickets. */
+.contenedor-informes .page-content {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 18px !important;
+}
+
+.contenedor-informes .informes-page {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0 auto;
+}
+
+.contenedor-informes .informes-header {
+    margin: 0 0 24px;
+}
+
+.contenedor-informes .informes-layout {
+    width: 100%;
+    gap: 16px;
+    align-items: start;
+}
+
+.contenedor-informes .informes-panel {
+    box-sizing: border-box;
+    border: 1px solid #d9e0e5;
+    border-radius: 11px;
+    background: #ffffff;
+    box-shadow: 0 5px 20px rgba(24, 50, 74, 0.07);
+}
+
+.contenedor-informes .informe-contenido {
+    background: #ffffff;
+}
+
+@media (max-width: 850px) {
+    .contenedor-informes .page-content {
+        padding: 12px !important;
+    }
+
+    .contenedor-informes .informes-header {
+        margin-bottom: 16px;
+    }
+}
+.informes-page {
+    width: 100%;
+    margin: 0;
+    color: #18324a;
+}
+.informes-header {
+    margin: 0 0 16px;
+}
+.informes-eyebrow {
+    display: inline-block;
+    margin-bottom: 5px;
+    color: #3d8d18;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.1px;
+}
+.informes-header h2 {
+    margin: 0 0 5px;
+    color: #18324a;
+    font-size: 27px;
+    line-height: 1.2;
+}
+.informes-header p {
+    margin: 0;
+    color: #617080;
+    font-size: 13px;
+}
+.informes-layout {
+    display: grid;
+    grid-template-columns: minmax(245px, 280px) minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
+}
+.informes-panel {
+    min-width: 0;
+    background: #fff;
+    border: 1px solid #d9e3ec;
+    border-radius: 11px;
+    box-shadow: 0 3px 12px rgba(24, 50, 74, .07);
+}
+.filtros-informe {
+    align-self: start;
+    padding: 18px 16px;
+}
+.informes-panel-heading {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    margin-bottom: 23px;
+}
+.informes-icono {
+    display: grid;
+    place-items: center;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    background: #eef6e5;
+    color: #3d8d18;
+    font-size: 21px;
+}
+.informes-panel-heading h3,
+.informe-vista-header h3 {
+    margin: 0 0 4px;
+    color: #18324a;
+    font-size: 15px;
+    font-weight: 750;
+}
+.informes-panel-heading p,
+.informe-vista-header p {
+    margin: 0;
+    color: #617080;
+    font-size: 11px;
+    line-height: 1.4;
+}
+.informes-form {
+    display: flex;
+    flex-direction: column;
+    gap: 17px;
+}
+.informe-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+.informe-campo label {
+    color: #263445;
+    font-size: 12px;
+    font-weight: 700;
+}
+.informe-campo select {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 41px;
+    padding: 0 11px;
+    border: 1px solid #ccd6df;
+    border-radius: 7px;
+    background: #fff;
+    color: #18324a;
+    font: inherit;
+    font-size: 12px;
+}
+.informe-campo select:focus {
+    outline: 2px solid rgba(120, 184, 42, .12);
+    border-color: #3d8d18;
+}
+.informe-grupos {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.informe-grupos legend {
+    margin-bottom: 7px;
+    color: #263445;
+    font-size: 12px;
+    font-weight: 700;
+}
+.informe-grupos-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 180px;
+    overflow-y: auto;
+    padding: 10px;
+    border: 1px solid #ccd6df;
+    border-radius: 7px;
+    background: #fff;
+}
+.informe-grupo-opcion {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #263445;
+    font-size: 12px;
+    cursor: pointer;
+}
+.informe-grupo-opcion input {
+    margin: 0;
+    accent-color: #3d8d18;
+}
+.informe-grupos-vacio {
+    color: #718093;
+    font-size: 11px;
+}
+.informe-generar-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 39px;
+    margin-top: 3px;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 7px;
+    background: #3d8d18;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 750;
+    cursor: pointer;
+    transition: background .15s ease, transform .15s ease;
+}
+.informe-generar-btn:hover {
+    background: #327614;
+}
+.informe-generar-btn:active {
+    transform: translateY(1px);
+}
+.informe-ayuda {
+    margin: 13px 0 0;
+    color: #718093;
+    font-size: 10px;
+    line-height: 1.45;
+}
+.informe-vista {
+    display: flex;
+    flex-direction: column;
+    min-height: 510px;
+    overflow: hidden;
+}
+.informe-vista-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 17px 20px;
+    border-bottom: 1px solid #e5ebf0;
+}
+.informe-vista-header h3 {
+    font-size: 16px;
+}
+.informe-vista-header p {
+    font-size: 11px;
+}
+.informe-estado {
+    padding: 5px 10px;
+    border: 1px solid #dcebcf;
+    border-radius: 20px;
+    background: #eef6e5;
+    color: #3d8d18;
+    font-size: 10px;
+    font-weight: 700;
+}
+.informe-contenido {
+    display: flex;
+    flex: 1;
+    min-height: 440px;
+    padding: 20px;
+    background: #f4f7f8;
+}
+.informe-vacio {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 360px;
+    padding: 24px;
+    text-align: center;
+}
+.informe-vacio-icono {
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    margin-bottom: 15px;
+    border-radius: 15px;
+    background: #eef6e5;
+    color: #3d8d18;
+    font-size: 28px;
+}
+.informe-vacio h4 {
+    margin: 0 0 7px;
+    color: #263445;
+    font-size: 16px;
+}
+.informe-vacio p {
+    max-width: 420px;
+    margin: 0;
+    color: #617080;
+    font-size: 12px;
+    line-height: 1.6;
+}
+.informe-vacio code {
+    padding: 2px 4px;
+    border-radius: 4px;
+    background: #eef3f7;
+    color: #263445;
+}
+.informes-alerta {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 7px;
+    background: #fff7e6;
+    color: #805b12;
+    font-size: 12px;
+}
+@media (max-width: 850px) {
+    .informes-layout {
+        grid-template-columns: 1fr;
+    }
+    .informe-vista {
+        min-height: 380px;
+    }
+    .informe-contenido {
+        min-height: 300px;
+    }
+}
+</style>
+
+<script>
+(function () {
+    const empresaSelect = document.getElementById("empresa_id");
+    const gruposLista = document.getElementById("grupos-trabajo");
+    const gruposPorEmpresa = {{ grupos_por_empresa|tojson }};
+    const gruposSeleccionados = {{ grupos_seleccionados|tojson }};
+
+    function renderizarGrupos() {
+        if (!empresaSelect || !gruposLista) return;
+
+        const grupos = gruposPorEmpresa[empresaSelect.value] || [];
+        gruposLista.replaceChildren();
+        if (grupos.length === 0) {
+            const mensaje = document.createElement("span");
+            mensaje.className = "informe-grupos-vacio";
+            mensaje.textContent = empresaSelect.value
+                ? "Este cliente no tiene grupos de trabajo."
+                : "Selecciona un cliente para ver sus grupos.";
+            gruposLista.append(mensaje);
+            return;
+        }
+
+        grupos.forEach(function (grupo) {
+            const etiqueta = document.createElement("label");
+            etiqueta.className = "informe-grupo-opcion";
+
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.name = "grupo_ids";
+            checkbox.value = String(grupo.id);
+            checkbox.checked = gruposSeleccionados.includes(String(grupo.id));
+
+            const nombre = document.createElement("span");
+            nombre.textContent = grupo.nombre;
+            etiqueta.append(checkbox, nombre);
+            gruposLista.append(etiqueta);
+        });
+    }
+
+    if (empresaSelect) {
+        empresaSelect.addEventListener("change", renderizarGrupos);
+        renderizarGrupos();
+    }
+
+    const anioSelect = document.getElementById("anio");
+    const mesSelect = document.getElementById("mes");
+    if (!anioSelect || !mesSelect) return;
+
+    const ahora = new Date();
+    const anioActual = ahora.getFullYear();
+    const mesActual = String(ahora.getMonth() + 1).padStart(2, "0");
+    const anioSeleccionado = "{{ anio|default(request.args.get('anio', '')) }}";
+    const mesSeleccionado = "{{ mes|default(request.args.get('mes', '')) }}";
+
+    // Si el backend no entrega la lista de años, se ofrecen los últimos seis.
+    if (anioSelect.options.length === 0) {
+        for (let anio = anioActual; anio >= anioActual - 5; anio--) {
+            anioSelect.add(new Option(String(anio), String(anio)));
+        }
+    }
+
+    if (anioSeleccionado) anioSelect.value = anioSeleccionado;
+    else anioSelect.value = String(anioActual);
+
+    if (mesSeleccionado) mesSelect.value = mesSeleccionado.padStart(2, "0");
+    else mesSelect.value = mesActual;
+})();
+</script>
+{% endblock %}
