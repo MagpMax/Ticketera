@@ -1,421 +1,273 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-
-    <title>Registro de Actividades | Acceso</title>
-
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='css/style_oscuro.css') }}">
+    <meta name="theme-color" content="#ffffff">
+    <title>TicketerAbenis | Gestión de actividades</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style_oscuro.css') }}">
 </head>
-
-<body>
+<body class="landing-body">
 
 <div class="landing-page">
 
-    <header class="hero-header">
+    <header class="site-header">
+        <a class="header-brand" href="#" aria-label="ABENIS y TicketerAbenis">
+            <span class="abenis-brand">
+                <svg class="brand-a" viewBox="0 0 70 58" role="img" aria-label="A ABENIS">
+                    <path d="M2 51 31 5 43 22 24 51Z" fill="#3d8d18"/>
+                    <path d="M31 5 68 51H48L24 23Z" fill="#80bd16"/>
+                    <path d="m24 23 19-1-19 29H2Z" fill="#58a91b"/>
+                </svg>
+                <span>ABENIS</span>
+            </span>
+            <span class="brand-divider"></span>
+            <span class="ticketer-brand">
+                <svg class="ticketer-mark" viewBox="0 0 74 55" aria-hidden="true">
+                    <rect x="2" y="2" width="69" height="43" rx="5" fill="none" stroke="#26313b" stroke-width="5"/>
+                    <path d="M15 36 32 10 39 20 28 36Z" fill="#3d8d18"/>
+                    <path d="m32 10 23 26H43L28 20Z" fill="#80bd16"/>
+                    <path d="m43 18 5 5-8 0Z" fill="#fff"/>
+                    <rect x="45" y="13" width="13" height="5" rx="2" fill="#80bd16"/>
+                    <path d="m47 25 3 3 6-7" fill="none" stroke="#3d8d18" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M10 50h55" stroke="#26313b" stroke-width="5" stroke-linecap="round"/>
+                </svg>
+                <span class="ticketer-word">Ticketer<span class="word-a">A</span>benis</span>
+            </span>
+        </a>
 
-        <!-- PRESENTACIÓN -->
-        <section class="hero-content">
-
-            <div class="eyebrow">
-                <span class="status-dot"></span>
-                PLATAFORMA DE GESTIÓN Y CONTROL
-            </div>
-
-            <h1>
-                Gestión de actividades.
-                <span>
-                    Registro centralizado de tareas y actividades
-                    de los equipos de trabajo.
-                </span>
-            </h1>
-
-            <p>
-                Registro, control y seguimiento de las actividades
-                de los equipos de trabajo en una única plataforma,
-                facilitando la gestión operativa y la visibilidad
-                del trabajo realizado.
-            </p>
-
-            <div class="hero-features">
-
-                <div class="feature">
-                    <span class="feature-icon blue">▤</span>
-                    <div>
-                        <strong>Registro</strong>
-                        <small>Actividades y tareas</small>
-                    </div>
-                </div>
-
-                <div class="feature">
-                    <span class="feature-icon cyan">◉</span>
-                    <div>
-                        <strong>Seguimiento</strong>
-                        <small>Control de avances</small>
-                    </div>
-                </div>
-
-                <div class="feature">
-                    <span class="feature-icon purple">▥</span>
-                    <div>
-                        <strong>Reportabilidad</strong>
-                        <small>Informes e indicadores</small>
-                    </div>
-                </div>
-
-            </div>
-
-        </section>
-
-        <!-- LOGIN -->
-        <aside class="login-container">
-
-            <div class="login-title">
-
-                <span class="login-icon">♙</span>
-
-                <div>
-                    <strong>Acceso al sistema</strong>
-                    <small>Ingresa con tus credenciales</small>
-                </div>
-
-            </div>
-
-            <!-- MENSAJES FLASK -->
-            {% with mensajes = get_flashed_messages(with_categories=true) %}
-                {% for categoria, mensaje in mensajes %}
-                    <div class="alert {{ categoria }}">
-                        {{ mensaje }}
-                    </div>
-                {% endfor %}
-            {% endwith %}
-
-            <!-- AUTENTICACIÓN ORIGINAL -->
-            <form action="{{ url_for('auth.do_login') }}"
-                  method="POST"
-                  class="login-form">
-
-                <div class="form-group">
-
-                    <label for="correo">
-                        Correo electrónico
-                    </label>
-
-                    <input
-                        type="email"
-                        id="correo"
-                        name="correo"
-                        placeholder="Ingresa tu correo electrónico"
-                        autocomplete="email"
-                        required>
-
-                </div>
-
-                <div class="form-group">
-
-                    <label for="password">
-                        Contraseña
-                    </label>
-
-                    <input
-                        type="password"
-                        id="password"
-                        name="password"
-                        placeholder="Ingresa tu contraseña"
-                        autocomplete="current-password"
-                        required>
-
-                </div>
-
-                <button type="submit" class="login-button">
-                    Ingresar al sistema
-                    <span>→</span>
-                </button>
-
-            </form>
-
-            <div class="login-footer">
-                Acceso exclusivo para usuarios autorizados
-            </div>
-
-        </aside>
-
+        <nav class="site-nav" aria-label="Navegación principal">
+            <a class="nav-current" href="#inicio">
+                <span aria-hidden="true">⌂</span> Inicio
+            </a>
+            <a href="#que-es"><span aria-hidden="true">ⓘ</span> Qué es</a>
+            <a href="#beneficios"><span aria-hidden="true">☆</span> Beneficios</a>
+            
+        </nav>
     </header>
 
-    <div class="section-divider"></div>
-
-    <!-- VISTA DEMOSTRATIVA DEL SISTEMA -->
-    <main class="dashboard-showcase">
-
-        <div class="dashboard-window">
-
-            <aside class="mock-sidebar">
-
-                <div class="mock-brand">
-                    <span class="mock-brand-mark">▤</span>
-                    <span>Registro de Actividades</span>
+    <main>
+        <section class="hero-section" id="inicio">
+            <div class="hero-copy" id="que-es">
+                <div class="eyebrow">
+                    <span class="eyebrow-dot"></span>
+                    PLATAFORMA DE GESTIÓN Y CONTROL
                 </div>
 
-                <div class="mock-nav-heading">OPERACIÓN</div>
+                <h1>
+                    Registro centralizado de
+                    <span>gestión de tareas, requerimientos e incidentes.</span>
+                </h1>
 
-                <nav class="mock-nav">
+                <p class="hero-description">
+                    Organiza, registra y realiza seguimiento del trabajo de nuestros equipos,
+                    con trazabilidad, control y reportabilidad para ABENIS, sus colaboradores
+                    y clientes.
+                </p>
 
-                    <div class="mock-nav-item active">
-                        <span>▤</span>
-                        Registro de actividades
+                <div class="hero-features">
+                    <article class="hero-feature">
+                        <span class="feature-symbol">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.8h12a1.5 1.5 0 0 1 1.5 1.5v13.4H4.5V5.3A1.5 1.5 0 0 1 6 3.8Z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+                        </span>
+                        <span><strong>Registro</strong><small>Actividades y tareas</small></span>
+                    </article>
+                    <article class="hero-feature">
+                        <span class="feature-symbol">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m7.5 12.2 3 3 6-6.4"/></svg>
+                        </span>
+                        <span><strong>Seguimiento</strong><small>Control de avances</small></span>
+                    </article>
+                    <article class="hero-feature">
+                        <span class="feature-symbol">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V11M10 19V5M16 19v-8M22 19V2"/></svg>
+                        </span>
+                        <span><strong>Reportabilidad</strong><small>Informes e indicadores</small></span>
+                    </article>
+                </div>
+            </div>
+
+            <div class="hero-visual" aria-hidden="true">
+                <div class="visual-backdrop"></div>
+                <div class="visual-orbit orbit-one"></div>
+                <div class="visual-orbit orbit-two"></div>
+                <div class="work-illustration">
+                    <div class="laptop-screen">
+                        <div class="screen-topline"></div>
+                        <div class="screen-content">
+                            <div class="screen-ticket">
+                                <svg viewBox="0 0 100 76"><path d="M15 14h70v14a9 9 0 0 0 0 18v16H15V48a9 9 0 0 0 0-18Z"/><path d="M34 32h32M34 45h22"/></svg>
+                            </div>
+                            <div class="screen-checks">
+                                <span>✓</span><i></i><span>✓</span><i></i><span>✓</span><i></i>
+                            </div>
+                        </div>
                     </div>
+                    <div class="laptop-base"></div>
+                </div>
+                <div class="floating-ui ui-team">
+                    <svg viewBox="0 0 44 44"><circle cx="22" cy="13" r="6"/><circle cx="9" cy="18" r="4.5"/><circle cx="35" cy="18" r="4.5"/><path d="M10 35v-4a12 12 0 0 1 24 0v4ZM2 34v-3a7 7 0 0 1 9-6.7M42 34v-3a7 7 0 0 0-9-6.7"/></svg>
+                </div>
+                <div class="floating-ui ui-chart">
+                    <svg viewBox="0 0 44 44"><path d="M7 36V24h7v12ZM19 36V14h7v22ZM31 36V6h7v30Z"/></svg>
+                </div>
+                <div class="floating-ui ui-check">
+                    <svg viewBox="0 0 44 44"><path d="M7 10h7M7 22h7M7 34h7M19 10h18M19 22h18M19 34h18"/><path d="m7 10 2 2 4-5m-6 15 2 2 4-5m-6 15 2 2 4-5"/></svg>
+                </div>
+            </div>
 
-                    <div class="mock-nav-item">
-                        <span>◷</span>
-                        Seguimiento
+            <aside class="login-container" aria-labelledby="login-heading">
+                <div class="login-title">
+                    <span class="login-icon">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
+                    </span>
+                    <span>
+                        <strong id="login-heading">Acceso al sistema</strong>
+                        <small>Ingresa con tus credenciales</small>
+                    </span>
+                </div>
+
+                {% with mensajes = get_flashed_messages(with_categories=true) %}
+                    {% for categoria, mensaje in mensajes %}
+                        <div class="alert {{ categoria }}" role="alert">{{ mensaje }}</div>
+                    {% endfor %}
+                {% endwith %}
+
+                <form action="{{ url_for('auth.do_login') }}" method="POST" class="login-form">
+                    <div class="form-group">
+                        <label for="correo">Correo electrónico</label>
+                        <div class="input-with-icon">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
+                            <input type="email" id="correo" name="correo"
+                                   placeholder="tu.usuario@abenis.cl"
+                                   autocomplete="username" required>
+                        </div>
                     </div>
-
-                    <div class="mock-nav-item">
-                        <span>▦</span>
-                        Panel de control
+                    <div class="form-group">
+                        <label for="password">Contraseña</label>
+                        <div class="input-with-icon">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
+                            <input type="password" id="password" name="password"
+                                   placeholder="Ingresa tu contraseña"
+                                   autocomplete="current-password" required>
+                        </div>
                     </div>
-
-                    <div class="mock-nav-item">
-                        <span>▣</span>
-                        Calendario
-                    </div>
-
-                    <div class="mock-nav-item">
-                        <span>▥</span>
-                        Reportes
-                    </div>
-
-                    <div class="mock-nav-item">
-                        <span>♧</span>
-                        Equipos
-                    </div>
-
-                </nav>
-
-                <div class="mock-divider"></div>
-
-                <div class="mock-nav-heading">CONFIGURACIÓN</div>
-
-                <nav class="mock-nav">
-
-                    <div class="mock-nav-item">
-                        <span>⚙</span>
-                        Usuarios y roles
-                    </div>
-
-                    <div class="mock-nav-item">
-                        <span>◇</span>
-                        Categorías
-                    </div>
-
-                    <div class="mock-nav-item">
-                        <span>♧</span>
-                        Notificaciones
-                    </div>
-
-                </nav>
-
-            </aside>
-
-            <section class="mock-main">
-
-                <header class="mock-page-header">
-                    <h2>Registro de Actividades</h2>
-                    <p>
-                        Registro, seguimiento y control de actividades del equipo
-                    </p>
-                </header>
-
-                <section class="mock-filters">
-
-                    <strong>Período</strong>
-
-                    <select aria-label="Tipo de período">
-                        <option>Rango de fechas</option>
-                    </select>
-
-                    <div class="mock-date">▣ 01-11-2026</div>
-
-                    <span>al</span>
-
-                    <div class="mock-date">▣ 17-11-2026</div>
-
-                    <button type="button">
-                        ▽ Aplicar filtro
+                    <button type="submit" class="login-button">
+                        Ingresar al sistema <span aria-hidden="true">→</span>
                     </button>
-
-                </section>
-
-                <section class="mock-metrics">
-
-                    <article class="mock-metric">
-                        <span class="metric-icon blue">▤</span>
-                        <div>
-                            <small>Actividades totales</small>
-                            <strong>1.044</strong>
-                            <small>Total del período</small>
-                        </div>
-                    </article>
-
-                    <article class="mock-metric">
-                        <span class="metric-icon green">◷</span>
-                        <div>
-                            <small>Pendientes</small>
-                            <strong>91</strong>
-                            <small>Por iniciar o en espera</small>
-                        </div>
-                    </article>
-
-                    <article class="mock-metric">
-                        <span class="metric-icon cyan">▷</span>
-                        <div>
-                            <small>En ejecución</small>
-                            <strong>24</strong>
-                            <small>En desarrollo</small>
-                        </div>
-                    </article>
-
-                    <article class="mock-metric">
-                        <span class="metric-icon purple">✓</span>
-                        <div>
-                            <small>Finalizadas</small>
-                            <strong>953</strong>
-                            <small>Actividades terminadas</small>
-                        </div>
-                    </article>
-
-                    <article class="mock-metric">
-                        <span class="metric-icon red">!</span>
-                        <div>
-                            <small>Fuera de plazo</small>
-                            <strong>4</strong>
-                            <small>Actividades vencidas</small>
-                        </div>
-                    </article>
-
-                    <article class="mock-metric">
-                        <span class="metric-icon amber">♙</span>
-                        <div>
-                            <small>Sin asignar</small>
-                            <strong>1</strong>
-                            <small>Pendiente de asignación</small>
-                        </div>
-                    </article>
-
-                </section>
-
-                <section class="mock-tabs">
-                    <span class="selected">Todas (1.044)</span>
-                    <span>Pendientes (91)</span>
-                    <span>En ejecución (24)</span>
-                    <span>Finalizadas (953)</span>
-                    <span>Fuera de plazo (4)</span>
-                    <span>Sin asignar (1)</span>
-                </section>
-
-                <div class="mock-search">
-                    <span>⌕</span>
-                    Buscar actividad, responsable o proyecto...
+                </form>
+                <div class="login-footer">
+                    <span aria-hidden="true">♙</span>
+                    Acceso exclusivo para usuarios autorizados
                 </div>
+            </aside>
+        </section>
 
-                <div class="mock-table-wrap">
+        <section class="trust-strip" id="beneficios" aria-label="Respaldo de ABENIS">
+            <article class="trust-item">
+                <span class="trust-icon target-icon" aria-hidden="true">◎</span>
+                <span><strong>Respaldo ABENIS</strong><small>Más de 14 años de experiencia en soluciones TI.</small></span>
+            </article>
+            <article class="trust-item">
+                <span class="trust-icon iso-icon" aria-hidden="true">ISO</span>
+                <span><strong>Calidad y Seguridad</strong><small>Procesos certificados ISO 9001 e ISO 27001.</small></span>
+            </article>
+            <article class="trust-item">
+                <span class="trust-icon layers-icon" aria-hidden="true">▱</span>
+                <span><strong>Parte de nuestros productos</strong><small>Una solución del portafolio tecnológico de ABENIS.</small></span>
+            </article>
+        </section>
 
-                    <table class="mock-table">
+        <!-- VISTA DEMOSTRATIVA: mantiene la estructura y los indicadores del HTML original -->
+        <section class="dashboard-showcase" aria-label="Vista previa de la plataforma">
+            <div class="showcase-heading">
+                <span class="showcase-kicker">UNA VISTA DE LA PLATAFORMA</span>
+                <h2>Todo el trabajo, en un solo lugar.</h2>
+                <p>Una visión organizada de las actividades, responsables y estados de gestión.</p>
+            </div>
 
-                        <thead>
-                            <tr>
-                                <th class="check-cell">□</th>
-                                <th>Actividad</th>
-                                <th>Responsable</th>
-                                <th>Fecha límite</th>
-                                <th>Prioridad</th>
-                                <th>Estado</th>
-                                <th>Acciones</th>
-                            </tr>
-                        </thead>
+            <div class="dashboard-window">
+                <aside class="mock-sidebar">
+                    <div class="mock-brand">
+                        <span class="mock-brand-mark">A</span>
+                        <span>TicketerAbenis</span>
+                    </div>
+                    <div class="mock-nav-heading">OPERACIÓN</div>
+                    <nav class="mock-nav" aria-label="Menú de ejemplo">
+                        <div class="mock-nav-item active"><span>▤</span>Registro de actividades</div>
+                        <div class="mock-nav-item"><span>◷</span>Seguimiento</div>
+                        <div class="mock-nav-item"><span>▦</span>Panel de control</div>
+                        <div class="mock-nav-item"><span>▣</span>Calendario</div>
+                        <div class="mock-nav-item"><span>▥</span>Reportes</div>
+                        <div class="mock-nav-item"><span>♧</span>Equipos</div>
+                    </nav>
+                    <div class="mock-divider"></div>
+                    <div class="mock-nav-heading">CONFIGURACIÓN</div>
+                    <nav class="mock-nav">
+                        <div class="mock-nav-item"><span>⚙</span>Usuarios y roles</div>
+                        <div class="mock-nav-item"><span>◇</span>Categorías</div>
+                        <div class="mock-nav-item"><span>♧</span>Notificaciones</div>
+                    </nav>
+                </aside>
 
-                        <tbody>
+                <section class="mock-main">
+                    <header class="mock-page-header">
+                        <div>
+                            <h2>Registro de Actividades</h2>
+                            <p>Registro, seguimiento y control de actividades del equipo</p>
+                        </div>
+                        <span class="preview-label">VISTA DEMOSTRATIVA</span>
+                    </header>
 
-                            <tr>
-                                <td>□</td>
-                                <td>
-                                    <b>Revisar respaldos de infraestructura</b>
-                                    <small>Proyecto: Operación TI</small>
-                                </td>
-                                <td>Camila Rojas</td>
-                                <td>
-                                    ▣ 19-11-2026
-                                    <small>En 2 días</small>
-                                </td>
-                                <td>
-                                    <span class="mock-pill high">⌃ Alta</span>
-                                </td>
-                                <td>
-                                    <span class="mock-pill progress">▷ En ejecución</span>
-                                </td>
-                                <td>⋮</td>
-                            </tr>
+                    <section class="mock-filters">
+                        <strong>Período</strong>
+                        <select aria-label="Tipo de período"><option>Rango de fechas</option></select>
+                        <div class="mock-date">▣ 01-11-2026</div>
+                        <span>al</span>
+                        <div class="mock-date">▣ 17-11-2026</div>
+                        <button type="button">Aplicar filtro</button>
+                    </section>
 
-                            <tr>
-                                <td>□</td>
-                                <td>
-                                    <b>Actualizar inventario de activos TI</b>
-                                    <small>Proyecto: Gestión de Activos</small>
-                                </td>
-                                <td>Rodrigo Méndez</td>
-                                <td>
-                                    ▣ 24-11-2026
-                                    <small>En 7 días</small>
-                                </td>
-                                <td>
-                                    <span class="mock-pill medium">＝ Media</span>
-                                </td>
-                                <td>
-                                    <span class="mock-pill pending">◷ Pendiente</span>
-                                </td>
-                                <td>⋮</td>
-                            </tr>
+                    <section class="mock-metrics">
+                        <article class="mock-metric"><span class="metric-icon blue">▤</span><div><small>Actividades totales</small><strong>1.044</strong><small>Total del período</small></div></article>
+                        <article class="mock-metric"><span class="metric-icon green">◷</span><div><small>Pendientes</small><strong>91</strong><small>Por iniciar o en espera</small></div></article>
+                        <article class="mock-metric"><span class="metric-icon cyan">▷</span><div><small>En ejecución</small><strong>24</strong><small>En desarrollo</small></div></article>
+                        <article class="mock-metric"><span class="metric-icon purple">✓</span><div><small>Finalizadas</small><strong>953</strong><small>Actividades terminadas</small></div></article>
+                        <article class="mock-metric"><span class="metric-icon red">!</span><div><small>Fuera de plazo</small><strong>4</strong><small>Actividades vencidas</small></div></article>
+                        <article class="mock-metric"><span class="metric-icon amber">♙</span><div><small>Sin asignar</small><strong>1</strong><small>Pendiente de asignación</small></div></article>
+                    </section>
 
-                            <tr>
-                                <td>□</td>
-                                <td>
-                                    <b>Validar monitoreo de servicios</b>
-                                    <small>Proyecto: Continuidad Operacional</small>
-                                </td>
-                                <td>Felipe Araya</td>
-                                <td>
-                                    ▣ 17-11-2026
-                                    <small class="overdue">Fuera de plazo</small>
-                                </td>
-                                <td>
-                                    <span class="mock-pill low">⌄ Baja</span>
-                                </td>
-                                <td>
-                                    <span class="mock-pill done">✓ Finalizada</span>
-                                </td>
-                                <td>⋮</td>
-                            </tr>
+                    <section class="mock-tabs" aria-label="Estados de actividad">
+                        <span class="selected">Todas (1.044)</span><span>Pendientes (91)</span><span>En ejecución (24)</span><span>Finalizadas (953)</span><span>Fuera de plazo (4)</span><span>Sin asignar (1)</span>
+                    </section>
 
-                        </tbody>
+                    <div class="mock-search"><span>⌕</span>Buscar actividad, responsable o proyecto...</div>
 
-                    </table>
-
-                </div>
-
-            </section>
-
-        </div>
-
+                    <div class="mock-table-wrap">
+                        <table class="mock-table">
+                            <thead><tr><th>Actividad</th><th>Responsable</th><th>Fecha límite</th><th>Prioridad</th><th>Estado</th></tr></thead>
+                            <tbody>
+                                <tr><td><b>Revisar respaldos de infraestructura</b><small>Proyecto: Operación TI</small></td><td>Camila Rojas</td><td>19-11-2026</td><td><span class="mock-pill high">Alta</span></td><td><span class="mock-pill progress">En ejecución</span></td></tr>
+                                <tr><td><b>Actualizar inventario de activos TI</b><small>Proyecto: Gestión de Activos</small></td><td>Rodrigo Méndez</td><td>24-11-2026</td><td><span class="mock-pill medium">Media</span></td><td><span class="mock-pill pending">Pendiente</span></td></tr>
+                                <tr><td><b>Validar monitoreo de servicios</b><small>Proyecto: Continuidad Operacional</small></td><td>Felipe Araya</td><td>17-11-2026</td><td><span class="mock-pill low">Baja</span></td><td><span class="mock-pill done">Finalizada</span></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="demo-note">Los datos de esta sección son ilustrativos y corresponden a una vista de ejemplo.</p>
+                </section>
+            </div>
+        </section>
     </main>
 
-    <footer class="page-footer">
-        <span>© Registro de Actividades</span>
-        <span>Plataforma de gestión y seguimiento</span>
+    <footer class="mission-footer" id="soporte">
+        <strong>Alineado con nuestro propósito</strong>
+        <span class="mission-divider"></span>
+        <p><b>Nuestra misión:</b> Conectar a nuestros clientes con el mejor talento y las soluciones tecnológicas que impulsen el crecimiento de sus organizaciones.</p>
+        <small>© {{ current_year if current_year is defined else '2026' }} ABENIS Consultores · TicketerAbenis</small>
     </footer>
-
 </div>
 
 </body>
