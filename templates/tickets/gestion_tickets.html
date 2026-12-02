@@ -4,6 +4,102 @@
 {% block container_class %}contenedor-tickets{% endblock %}
 {% block content %}
 
+<style>
+/* Distribución inspirada en la pantalla "Consultar tickets" */
+.kanban-page .gestion-layout {
+    display: grid;
+    grid-template-columns: minmax(245px, 282px) minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    width: 100%;
+}
+.kanban-page .gestion-sidebar {
+    min-width: 0;
+}
+.kanban-page .gestion-sidebar .tickets-filter-card {
+    position: sticky;
+    top: 12px;
+    margin: 0;
+    width: 100%;
+    box-sizing: border-box;
+    background: #fff;
+    border: 1px solid #d9e2eb;
+    border-radius: 11px;
+    padding: 12px;
+    box-shadow: 0 3px 12px rgba(20, 45, 70, .05);
+}
+.kanban-page .gestion-sidebar .tickets-filter-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.kanban-page .gestion-sidebar .tickets-filter-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #e4eaf0;
+}
+.kanban-page .gestion-sidebar .tickets-filter-actions > div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+}
+.kanban-page .gestion-sidebar .tickets-clear-button,
+.kanban-page .gestion-sidebar .tickets-search-button {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    min-height: 36px;
+    box-sizing: border-box;
+}
+.kanban-page .gestion-contenido {
+    min-width: 0;
+}
+.kanban-page .kanban-resumen {
+    margin-top: 0;
+    margin-bottom: 12px;
+}
+.kanban-page .kanban {
+    width: 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    align-items: start;
+}
+.kanban-page .kanban-columna {
+    min-width: 0;
+}
+.kanban-page .kanban-tarjeta {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 1050px) {
+    .kanban-page .gestion-layout {
+        grid-template-columns: 250px minmax(0, 1fr);
+    }
+    .kanban-page .kanban {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 760px) {
+    .kanban-page .gestion-layout {
+        grid-template-columns: 1fr;
+    }
+    .kanban-page .gestion-sidebar .tickets-filter-card {
+        position: static;
+    }
+    .kanban-page .kanban {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+
+
 <div class="tickets-page kanban-page">
     <!-- =====================================
          ENCABEZADO
@@ -45,9 +141,10 @@
     {% endif %}
 
     <!-- =====================================
-         FILTROS
+         DISTRIBUCIÓN: FILTROS IZQUIERDA / KANBAN DERECHA
     ====================================== -->
-
+    <div class="gestion-layout">
+        <aside class="gestion-sidebar">
     <section class="tickets-filter-card">
         <div class="tickets-section-heading">
             <div class="tickets-section-icon">⌕</div>
@@ -160,6 +257,9 @@
         </form>
     </section>
 
+        </aside>
+
+        <main class="gestion-contenido">
     <!-- =====================================
          RESUMEN DEL TABLERO
     ====================================== -->
@@ -312,6 +412,8 @@
             </div>
         </section>
         {% endfor %}
+    </div>
+        </main>
     </div>
 </div>
 

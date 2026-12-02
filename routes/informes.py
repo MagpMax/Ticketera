@@ -24,6 +24,7 @@ from flask_login import current_user, login_required
 from sqlalchemy import and_, or_
 
 from docx import Document
+from docx.oxml.ns import qn
 
 from models import db
 from models.company import Empresa
@@ -66,6 +67,36 @@ def directorio_informes():
     return directorio
 
 
+def eliminar_informes_anteriores(directorio, informe_actual_id):
+    """
+    Elimina los archivos de informes anteriores una vez que el nuevo
+    informe ya fue generado correctamente.
+
+    Se conservan únicamente los tres archivos del informe actual:
+    DOCX, PDF y JSON de metadatos.
+    """
+    extensiones_informes = {".docx", ".pdf", ".json"}
+
+    for archivo in directorio.iterdir():
+        if not archivo.is_file():
+            continue
+
+        if archivo.suffix.lower() not in extensiones_informes:
+            continue
+
+        if archivo.stem == informe_actual_id:
+            continue
+
+        try:
+            archivo.unlink()
+        except OSError as error:
+            current_app.logger.warning(
+                "No se pudo eliminar el archivo de informe anterior %s: %s",
+                archivo,
+                error,
+            )
+
+
 def obtener_archivo_metadata(informe_id):
     """
     Recupera los metadatos de un informe generado.
@@ -95,48 +126,133 @@ def obtener_archivo_metadata(informe_id):
 
 def reemplazar_en_parrafo(parrafo, reemplazos):
     """
-    Reemplaza variables aunque Word las haya dividido
-    entre distintos runs.
+    Reemplaza marcadores aunque Word los haya dividido entre varios runs.
     """
-    texto = parrafo.text
-
-    if not texto:
+    texto_original = parrafo.text or ""
+    if not texto_original:
         return
 
-    texto_original = texto
-
+    texto = texto_original
     for variable, valor in reemplazos.items():
         texto = texto.replace(variable, str(valor or ""))
 
-    if texto != texto_original:
-        if parrafo.runs:
-            parrafo.runs[0].text = texto
+    if texto == texto_original:
+        return
 
-            for run in parrafo.runs[1:]:
-                run.text = ""
-        else:
-            parrafo.add_run(texto)
+    if parrafo.runs:
+        parrafo.runs[0].text = texto
+        for run in parrafo.runs[1:]:
+            run.text = ""
+    else:
+        parrafo.add_run(texto)
 
 
 def reemplazar_en_contenedor(contenedor, reemplazos):
     """
-    Recorre párrafos, tablas y tablas anidadas.
+    Reemplaza únicamente los marcadores encontrados dentro de cada párrafo.
+    Conserva el resto del texto del párrafo y los nodos de texto no afectados,
+    incluso cuando el marcador está dividido entre varios runs de Word.
     """
-    for parrafo in contenedor.paragraphs:
-        reemplazar_en_parrafo(parrafo, reemplazos)
+    elemento = contenedor._element
 
-    for tabla in contenedor.tables:
-        for fila in tabla.rows:
-            for celda in fila.cells:
-                reemplazar_en_contenedor(celda, reemplazos)
+    for parrafo_xml in elemento.iter(qn("w:p")):
+        nodos_texto = list(parrafo_xml.iter(qn("w:t")))
+        if not nodos_texto:
+            continue
+
+        for marcador, valor in reemplazos.items():
+            sustitucion = str(valor or "")
+
+            # Repetir hasta reemplazar todas las apariciones del marcador
+            # dentro de este párrafo.
+            while True:
+                textos = [nodo.text or "" for nodo in nodos_texto]
+                texto_completo = "".join(textos)
+                posicion = texto_completo.find(marcador)
+
+                if posicion < 0:
+                    break
+
+                fin = posicion + len(marcador)
+                acumulado = 0
+                indice_inicio = indice_fin = None
+                offset_inicio = offset_fin = 0
+
+                for indice, texto_nodo in enumerate(textos):
+                    siguiente = acumulado + len(texto_nodo)
+
+                    if indice_inicio is None and posicion < siguiente:
+                        indice_inicio = indice
+                        offset_inicio = posicion - acumulado
+
+                    if fin <= siguiente:
+                        indice_fin = indice
+                        offset_fin = fin - acumulado
+                        break
+
+                    acumulado = siguiente
+
+                if indice_inicio is None or indice_fin is None:
+                    break
+
+                if indice_inicio == indice_fin:
+                    texto_nodo = textos[indice_inicio]
+                    nodos_texto[indice_inicio].text = (
+                        texto_nodo[:offset_inicio]
+                        + sustitucion
+                        + texto_nodo[offset_fin:]
+                    )
+                else:
+                    texto_inicio = textos[indice_inicio]
+                    texto_fin = textos[indice_fin]
+
+                    # El texto anterior al marcador permanece en su run.
+                    # La sustitución ocupa el lugar del marcador.
+                    nodos_texto[indice_inicio].text = (
+                        texto_inicio[:offset_inicio] + sustitucion
+                    )
+
+                    # Solo se vacían los nodos que contenían el interior
+                    # del marcador; el texto posterior se conserva.
+                    for indice in range(indice_inicio + 1, indice_fin):
+                        nodos_texto[indice].text = ""
+
+                    nodos_texto[indice_fin].text = texto_fin[offset_fin:]
+
+                nodos_texto[0].set(
+                    "{http://www.w3.org/XML/1998/namespace}space",
+                    "preserve"
+                )
 
 
 def reemplazar_variables_documento(documento, reemplazos):
-    reemplazar_en_contenedor(documento, reemplazos)
+    """
+    Reemplaza todas las apariciones de cada marcador en el documento:
+    cuerpo, tablas, cuadros de texto, encabezados y pies de página
+    normales, de primera página y de páginas pares.
+    """
+    contenedores_procesados = set()
+
+    def procesar(contenedor):
+        elemento = contenedor._element
+        identificador = id(elemento)
+
+        if identificador in contenedores_procesados:
+            return
+
+        contenedores_procesados.add(identificador)
+        reemplazar_en_contenedor(contenedor, reemplazos)
+
+    # Cuerpo completo: párrafos, tablas y contenido XML anidado.
+    procesar(documento)
 
     for seccion in documento.sections:
-        reemplazar_en_contenedor(seccion.header, reemplazos)
-        reemplazar_en_contenedor(seccion.footer, reemplazos)
+        procesar(seccion.header)
+        procesar(seccion.footer)
+        procesar(seccion.first_page_header)
+        procesar(seccion.first_page_footer)
+        procesar(seccion.even_page_header)
+        procesar(seccion.even_page_footer)
 
 
 # ---------------------------------------------------------
@@ -402,7 +518,13 @@ def generar_informe():
         grupos_ids = request.form.getlist("grupo_ids")
         anio = int(request.form.get("anio"))
         mes = int(request.form.get("mes"))
+        tipo_informe = request.form.get("tipo_informe", "mensual").strip().lower()
         comentarios = request.form.get("comentarios", "")
+
+        if tipo_informe not in {"mensual", "semanal"}:
+            return jsonify({
+                "error": "El tipo de informe seleccionado no es válido."
+            }), 400
 
         if not empresa_id:
             return jsonify({
@@ -537,7 +659,7 @@ def generar_informe():
         # -------------------------------------------------
 
         nombre_cliente = empresa.NombreEmpresa
-
+        print(nombre_cliente)
         # Campo no confirmado en el modelo Empresa.
         # Si no existe NombreServicio, utiliza NombreEmpresa.
         nombre_servicio = "NOMBRE DEL SERVICIO"
@@ -545,20 +667,17 @@ def generar_informe():
         periodo = f"{mes:02d}/{anio}"
 
         reemplazos = {
-            "%TipoInforme%": "Informe Mensual",
+            # Se admiten ambas variantes por si el marcador de Word
+            # fue escrito con distinta capitalización.
+            "%TipoInforme%": tipo_informe,
             "%NombreServicio%": nombre_servicio,
             "%TituloInforme%": "Informe de Gestión de Tickets",
-            "%Titulo Informe%": "Informe de Gestión de Tickets",
             "%Periodo%": periodo,
-            "%Fecha Inicio%": formatear_fecha(fecha_inicio),
-            "%Fecha Término%": formatear_fecha(
-                fecha_termino - timedelta(days=1)
-            ),
             "%FechaInicio%": formatear_fecha(fecha_inicio),
             "%FechaTermino%": formatear_fecha(
                 fecha_termino - timedelta(days=1)
             ),
-            "%NombreCliente%": nombre_cliente,
+            "%Cliente%": nombre_cliente,
             "%Comentarios%": comentarios,
             "%logo cliente%": "",
         }
@@ -599,6 +718,7 @@ def generar_informe():
 
         metadata = {
             "informe_id": informe_id,
+            "tipo_informe": tipo_informe,
             "empresa_id": empresa.IdEmpresa,
             "archivo_word": archivo_word.name,
             "archivo_pdf": archivo_pdf.name,
@@ -611,6 +731,13 @@ def generar_informe():
 
         with archivo_metadata.open("w", encoding="utf-8") as f:
             json.dump(metadata, f, ensure_ascii=False, indent=4)
+
+        # El nuevo informe ya existe y está completo; ahora se eliminan
+        # los archivos Word/PDF/metadatos de generaciones anteriores.
+        eliminar_informes_anteriores(
+            directorio,
+            informe_id
+        )
 
         return jsonify({
             "mensaje": "Informe generado correctamente.",

@@ -61,16 +61,25 @@
                 <div class="informe-campo">
                     <label for="anio">Año</label>
                     <select id="anio" name="anio" required>
-                        {# El backend actual entrega anios=2026 (un entero), no una lista. #}
-                        {% set anio_base = anios|default(2026, true)|int %}
-                        {% for anio_opcion in range(anio_base, anio_base - 6, -1) %}
-                            <option value="{{ anio_opcion }}"
-                                {% if (anio|default(request.args.get('anio', anio_base), true))|int == anio_opcion %}selected{% endif %}>
-                                {{ anio_opcion }}
-                            </option>
-                        {% endfor %}
+                        {% set anio_seleccionado = anio|default(request.args.get('anio', '2026'), true)|int %}
+                        <option value="2026" {% if anio_seleccionado == 2026 %}selected{% endif %}>2026</option>
+                        <option value="2025" {% if anio_seleccionado == 2025 %}selected{% endif %}>2025</option>
                     </select>
                 </div>
+
+                <fieldset class="informe-campo informe-tipo-reporte">
+                    <legend>Tipo de informe</legend>
+                    <div class="informe-tipo-opciones">
+                        <label class="informe-radio-opcion">
+                            <input type="radio" name="tipo_informe" value="Mensual" checked>
+                            <span>Mensual</span>
+                        </label>
+                        <label class="informe-radio-opcion">
+                            <input type="radio" name="tipo_informe" value="Semanal">
+                            <span>Semanal</span>
+                        </label>
+                    </div>
+                </fieldset>
 
                 <div class="informe-campo">
                     <label for="mes">Mes</label>
@@ -88,6 +97,13 @@
                             </option>
                         {% endfor %}
                     </select>
+                </div>
+
+                <div class="informe-campo" id="campo-semana" hidden>
+                    <label for="semana">Semana</label>
+                    <select id="semana" name="semana" disabled>
+                    </select>
+                    <small class="informe-semana-ayuda">Selecciona la semana del mes que se incluirá en el informe.</small>
                 </div>
 
                 <button type="button" class="informe-generar-btn" id="abrir-modal-comentarios">
@@ -568,6 +584,52 @@
     }
 }
 
+
+/* Selector de periodicidad del informe */
+.informe-tipo-reporte {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.informe-tipo-reporte legend {
+    margin-bottom: 7px;
+    color: #263445;
+    font-size: 12px;
+    font-weight: 700;
+}
+.informe-tipo-opciones {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    min-height: 38px;
+    padding: 0 10px;
+    border: 1px solid #ccd6df;
+    border-radius: 7px;
+    background: #fff;
+}
+.informe-radio-opcion {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #263445;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.informe-radio-opcion input {
+    margin: 0;
+    accent-color: #3d8d18;
+}
+#campo-semana[hidden] {
+    display: none !important;
+}
+.informe-semana-ayuda {
+    color: #718093;
+    font-size: 10px;
+    line-height: 1.4;
+}
+
 .comentarios-modal{display:none;position:fixed;inset:0;z-index:2000;align-items:center;justify-content:center;padding:20px;background:rgba(24,50,74,.48)}
 .comentarios-modal.abierto{display:flex}
 .comentarios-modal-contenido{box-sizing:border-box;width:min(560px,100%);padding:24px;border:1px solid #d9e0e5;border-radius:12px;background:#fff;box-shadow:0 15px 45px rgba(24,50,74,.20)}
@@ -716,7 +778,69 @@
 
     const anioSelect = document.getElementById("anio");
     const mesSelect = document.getElementById("mes");
-    if (!anioSelect || !mesSelect) return;
+    const semanaSelect = document.getElementById("semana");
+    const campoSemana = document.getElementById("campo-semana");
+    const radiosTipoInforme = document.querySelectorAll('input[name="tipo_informe"]');
+    if (!anioSelect || !mesSelect || !semanaSelect || !campoSemana) return;
+
+    function obtenerTipoInforme() {
+        return document.querySelector('input[name="tipo_informe"]:checked')?.value || "mensual";
+    }
+
+    function actualizarSemanas() {
+        const tipo = obtenerTipoInforme();
+        const esSemanal = tipo === "semanal";
+
+        campoSemana.hidden = !esSemanal;
+        semanaSelect.disabled = !esSemanal;
+        semanaSelect.required = esSemanal;
+
+        if (!esSemanal) {
+            semanaSelect.value = "";
+            return;
+        }
+
+        const anio = Number(anioSelect.value);
+        const mes = Number(mesSelect.value);
+        const ultimoDia = new Date(anio, mes, 0).getDate();
+
+        // Se divide el mes en bloques consecutivos de siete días:
+        // 1-7, 8-14, 15-21, 22-28 y, cuando existe, 29 al último día.
+        const semanas = [
+            { numero: 1, desde: 1, hasta: 7 },
+            { numero: 2, desde: 8, hasta: 14 },
+            { numero: 3, desde: 15, hasta: 21 },
+            { numero: 4, desde: 22, hasta: 28 }
+        ];
+
+        if (ultimoDia >= 29) {
+            semanas.push({ numero: 5, desde: 29, hasta: ultimoDia });
+        }
+
+        const semanaAnterior = semanaSelect.value;
+        semanaSelect.replaceChildren();
+
+        semanas.forEach(function (semana) {
+            const hasta = Math.min(semana.hasta, ultimoDia);
+            const opcion = new Option(
+                `Semana ${semana.numero} (${semana.desde} al ${hasta})`,
+                String(semana.numero)
+            );
+            semanaSelect.add(opcion);
+        });
+
+        if (semanas.some(s => String(s.numero) === semanaAnterior)) {
+            semanaSelect.value = semanaAnterior;
+        } else {
+            semanaSelect.value = "1";
+        }
+    }
+
+    radiosTipoInforme.forEach(function (radio) {
+        radio.addEventListener("change", actualizarSemanas);
+    });
+    mesSelect.addEventListener("change", actualizarSemanas);
+    anioSelect.addEventListener("change", actualizarSemanas);
 
     const ahora = new Date();
     const anioActual = ahora.getFullYear();
@@ -736,6 +860,12 @@
 
     if (mesSeleccionado) mesSelect.value = mesSeleccionado.padStart(2, "0");
     else mesSelect.value = mesActual;
+
+    // Mensual es la opción inicial; la semana se calcula al cambiar a Semanal.
+    const tipoInicial = "{{ tipo_informe|default('mensual') }}";
+    const radioInicial = document.querySelector(`input[name="tipo_informe"][value="${tipoInicial}"]`);
+    if (radioInicial) radioInicial.checked = true;
+    actualizarSemanas();
 })();
 </script>
 {% endblock %}
