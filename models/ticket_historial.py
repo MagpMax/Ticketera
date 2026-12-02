@@ -49,3 +49,16 @@ class TicketHistorialEstado(db.Model):
         nullable=True,
         default=None
     )
+
+    ticket = db.relationship(
+    "Ticket",
+    backref=db.backref(
+        "historial_estados",
+        lazy="select"
+    )
+    )
+
+    usuario = db.relationship(
+        "User",
+        foreign_keys=[IdUsuario]
+    )

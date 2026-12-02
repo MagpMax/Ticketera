@@ -32,9 +32,11 @@
                 </div>
             </div>
 
-            <form method="get"
-                  action="{{ url_for('informes.pagina_informes') }}"
-                  class="informes-form">
+            <form method="post"
+                  action="{{ url_for('informes.generar_informe') }}"
+                  class="informes-form"
+                  id="form-informe">
+                <input type="hidden" name="comentarios" id="comentarios-hidden">
                 <div class="informe-campo">
                     <label for="empresa_id">Cliente</label>
                     <select id="empresa_id" name="empresa_id" required>
@@ -88,7 +90,7 @@
                     </select>
                 </div>
 
-                <button type="submit" class="informe-generar-btn">
+                <button type="button" class="informe-generar-btn" id="abrir-modal-comentarios">
                     <span aria-hidden="true">▣</span>
                     Generar informe
                 </button>
@@ -110,31 +112,58 @@
                         {% endif %}
                     </p>
                 </div>
-                {% if informe_generado|default(false) %}
-                    <span class="informe-estado">Generado</span>
-                {% endif %}
+                <div class="informe-vista-acciones">
+                    <span class="informe-estado" id="informe-estado" hidden>Generado</span>
+                    <a id="descargar-word" class="informe-descargar-btn" href="#" hidden>
+                        Descargar Word
+                    </a>
+                </div>
             </div>
 
             <div class="informe-contenido">
-                {% if vista_informe is defined and vista_informe %}
-                    {{ vista_informe|safe }}
-                {% elif informe_generado|default(false) %}
-                    <div class="informe-vacio">
-                        <div class="informe-vacio-icono">▤</div>
-                        <h4>Informe solicitado</h4>
-                        <p>La consulta fue recibida. Incorpora aquí la vista o el contenido generado desde la ruta <code>informes.pagina_informes</code>.</p>
-                    </div>
-                {% else %}
-                    <div class="informe-vacio">
-                        <div class="informe-vacio-icono">▤</div>
-                        <h4>Vista inicial del informe</h4>
-                        <p>Selecciona un año y un mes en el panel izquierdo y presiona <strong>Generar informe</strong>.</p>
-                    </div>
-                {% endif %}
+                <div class="informe-vacio" id="vista-vacia">
+                    <div class="informe-vacio-icono">▤</div>
+                    <h4>Vista inicial del informe</h4>
+                    <p>Selecciona un cliente, los grupos de trabajo y el período. Luego presiona <strong>Generar informe</strong> para visualizar el documento aquí.</p>
+                </div>
+
+                <div class="informe-preview-wrapper" id="preview-wrapper" hidden>
+                    <iframe
+                        id="visor-informe"
+                        title="Vista previa del informe"
+                        src="about:blank"
+                        loading="lazy">
+                    </iframe>
+                </div>
             </div>
         </section>
     </main>
 </div>
+
+
+    <div class="comentarios-modal" id="modal-comentarios"
+         role="dialog" aria-modal="true" aria-labelledby="modal-comentarios-titulo"
+         aria-hidden="true">
+        <div class="comentarios-modal-contenido">
+            <div class="comentarios-modal-header">
+                <div>
+                    <h3 id="modal-comentarios-titulo">Comentarios generales</h3>
+                    <p>Este texto se incorporará en la sección 3 del documento Word.</p>
+                </div>
+                <button type="button" class="comentarios-modal-cerrar"
+                        id="cerrar-modal-comentarios" aria-label="Cerrar">×</button>
+            </div>
+            <label for="comentarios-texto">Comentarios del informe</label>
+            <textarea id="comentarios-texto" rows="7"
+                      placeholder="Escribe aquí los comentarios generales que deseas incluir en el informe..."></textarea>
+            <div class="comentarios-modal-acciones">
+                <button type="button" class="comentarios-cancelar"
+                        id="cancelar-comentarios">Cancelar</button>
+                <button type="button" class="comentarios-confirmar"
+                        id="confirmar-comentarios">Generar documento Word</button>
+            </div>
+        </div>
+    </div>
 
 <style>
 .contenedor-informes {
@@ -390,12 +419,81 @@
     font-size: 10px;
     font-weight: 700;
 }
+.informe-vista {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
 .informe-contenido {
     display: flex;
-    flex: 1;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
     min-height: 440px;
+    box-sizing: border-box;
     padding: 20px;
     background: #f4f7f8;
+}
+.informe-preview-wrapper {
+    display: block;
+    flex: 1 1 auto;
+    align-self: stretch;
+    width: 100%;
+    min-width: 0;
+    min-height: 650px;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid #d9e0e5;
+    border-radius: 8px;
+    background: #fff;
+}
+.informe-preview-wrapper[hidden] {
+    display: none !important;
+}
+#visor-informe {
+    display: block;
+    width: 100%;
+    height: 80vh;
+    min-height: 650px;
+    box-sizing: border-box;
+    border: 0;
+    background: #fff;
+}
+.informe-vista-acciones {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.informe-descargar-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 7px 12px;
+    border-radius: 7px;
+    background: #3d8d18;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: none;
+}
+.informe-descargar-btn:hover {
+    background: #327614;
+    color: #fff;
+}
+.informe-descargar-btn[hidden],
+.informe-estado[hidden] {
+    display: none !important;
+}
+.informe-generar-btn:disabled,
+.comentarios-confirmar:disabled {
+    opacity: .65;
+    cursor: wait;
+}
+.informe-vacio[hidden] {
+    display: none !important;
 }
 .informe-vacio {
     display: flex;
@@ -452,13 +550,128 @@
         min-height: 380px;
     }
     .informe-contenido {
+        width: 100%;
         min-height: 300px;
+        padding: 12px;
+    }
+    .informe-preview-wrapper,
+    #visor-informe {
+        width: 100%;
+        min-height: 520px;
+    }
+    #visor-informe {
+        height: 70vh;
+    }
+    .informe-vista-header {
+        align-items: flex-start;
+        flex-wrap: wrap;
     }
 }
+
+.comentarios-modal{display:none;position:fixed;inset:0;z-index:2000;align-items:center;justify-content:center;padding:20px;background:rgba(24,50,74,.48)}
+.comentarios-modal.abierto{display:flex}
+.comentarios-modal-contenido{box-sizing:border-box;width:min(560px,100%);padding:24px;border:1px solid #d9e0e5;border-radius:12px;background:#fff;box-shadow:0 15px 45px rgba(24,50,74,.20)}
+.comentarios-modal-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px}
+.comentarios-modal-header h3{margin:0 0 5px;color:#18324a;font-size:18px}
+.comentarios-modal-header p{margin:0;color:#617080;font-size:12px}
+.comentarios-modal-cerrar{border:0;background:transparent;color:#617080;font-size:26px;cursor:pointer}
+.comentarios-modal-contenido label{display:block;margin-bottom:7px;color:#263445;font-size:12px;font-weight:700}
+.comentarios-modal-contenido textarea{box-sizing:border-box;width:100%;min-height:150px;padding:12px;resize:vertical;border:1px solid #ccd6df;border-radius:8px;background:#fff;color:#263445;font:inherit;font-size:13px}
+.comentarios-modal-contenido textarea:focus{outline:2px solid rgba(120,184,42,.15);border-color:#3d8d18}
+.comentarios-modal-acciones{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.comentarios-modal-acciones button{min-height:38px;padding:9px 14px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer}
+.comentarios-cancelar{border:1px solid #ccd6df;background:#fff;color:#263445}
+.comentarios-confirmar{border:1px solid #3d8d18;background:#3d8d18;color:#fff}
+
 </style>
 
 <script>
 (function () {
+
+    const formInforme = document.getElementById("form-informe");
+    const modalComentarios = document.getElementById("modal-comentarios");
+    const textoComentarios = document.getElementById("comentarios-texto");
+    const comentariosHidden = document.getElementById("comentarios-hidden");
+
+    function cerrarModalComentarios() {
+        modalComentarios.classList.remove("abierto");
+        modalComentarios.setAttribute("aria-hidden", "true");
+    }
+
+    document.getElementById("abrir-modal-comentarios").addEventListener("click", function () {
+        modalComentarios.classList.add("abierto");
+        modalComentarios.setAttribute("aria-hidden", "false");
+        textoComentarios.focus();
+    });
+    document.getElementById("cerrar-modal-comentarios").addEventListener("click", cerrarModalComentarios);
+    document.getElementById("cancelar-comentarios").addEventListener("click", cerrarModalComentarios);
+    modalComentarios.addEventListener("click", function (event) {
+        if (event.target === modalComentarios) cerrarModalComentarios();
+    });
+    const botonConfirmar = document.getElementById("confirmar-comentarios");
+    const botonGenerar = document.getElementById("abrir-modal-comentarios");
+    const visorInforme = document.getElementById("visor-informe");
+    const previewWrapper = document.getElementById("preview-wrapper");
+    const vistaVacia = document.getElementById("vista-vacia");
+    const enlaceDescarga = document.getElementById("descargar-word");
+    const estadoInforme = document.getElementById("informe-estado");
+
+    botonConfirmar.addEventListener("click", async function () {
+        if (!formInforme.reportValidity()) return;
+
+        comentariosHidden.value = textoComentarios.value.trim();
+
+        const datos = new FormData(formInforme);
+        const textoOriginal = botonConfirmar.textContent;
+
+        botonConfirmar.disabled = true;
+        botonGenerar.disabled = true;
+        botonConfirmar.textContent = "Generando documento...";
+        estadoInforme.hidden = true;
+        enlaceDescarga.hidden = true;
+
+        try {
+            const respuesta = await fetch(formInforme.action, {
+                method: "POST",
+                body: datos,
+                headers: { "X-Requested-With": "XMLHttpRequest" }
+            });
+
+            const resultado = await respuesta.json().catch(() => ({}));
+
+            if (!respuesta.ok) {
+                throw new Error(resultado.error || resultado.mensaje || "No fue posible generar el informe.");
+            }
+
+            if (!resultado.preview_url || !resultado.download_url) {
+                throw new Error("El servidor no devolvió las direcciones de vista previa y descarga.");
+            }
+
+            // Ocultar completamente el mensaje inicial y mostrar el PDF
+            // ocupando todo el espacio disponible del panel.
+            vistaVacia.hidden = true;
+            previewWrapper.hidden = false;
+            visorInforme.src = resultado.preview_url + (resultado.preview_url.includes("?") ? "&" : "?") + "t=" + Date.now();
+
+            enlaceDescarga.href = resultado.download_url;
+            enlaceDescarga.hidden = false;
+            estadoInforme.hidden = false;
+
+            cerrarModalComentarios();
+        } catch (error) {
+            alert(error.message || "Ocurrió un error al generar el informe.");
+        } finally {
+            botonConfirmar.disabled = false;
+            botonGenerar.disabled = false;
+            botonConfirmar.textContent = textoOriginal;
+        }
+    });
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && modalComentarios.classList.contains("abierto")) {
+            cerrarModalComentarios();
+        }
+    });
+
     const empresaSelect = document.getElementById("empresa_id");
     const gruposLista = document.getElementById("grupos-trabajo");
     const gruposPorEmpresa = {{ grupos_por_empresa|tojson }};
