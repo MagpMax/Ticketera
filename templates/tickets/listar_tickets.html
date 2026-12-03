@@ -25,11 +25,12 @@
 
     <header class="tickets-header">
         <div>
-            <span class="ticket-eyebrow">CONSULTA Y SEGUIMIENTO</span>
-            <h2>Consultar tickets</h2>
-            <p>Consulta, filtra y da seguimiento a los tickets registrados.</p>
+            <span class="ticket-eyebrow">GESTIÓN Y SEGUIMIENTO</span>
+            <h2>Gestión de Tickets / Tareas</h2>
+            <p>
+                Administra el flujo de trabajo. Listado completao de tickets y tareas registradas. 
+            </p>
         </div>
-
     </header>
 <br>
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -182,6 +183,10 @@
 
         {% if (current_user.EsAdministrador or current_user.EsCliente) and not errores %}
         <div class="tickets-export-actions" aria-label="Exportar resultados">
+
+              {% if not current_user.EsCliente %}
+                <a class="export-csv"  href="{{ url_for('tickets.gestion_tickets') }}">Kanban </a>
+              {% endif %}
             <a class="export-excel" href="{{ exportar_excel_url }}" title="Exportar a Excel">Excel</a>
             <a class="export-csv" href="{{ exportar_csv_url }}" title="Exportar a CSV">CSV</a>
         </div>

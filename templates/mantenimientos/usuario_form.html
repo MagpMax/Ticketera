@@ -2,31 +2,26 @@
 {% extends 'base.html' %}
 
 {% block title %}
-    {{ 'Editar usuario' if usuario.IdUsuario else 'Crear usuario' }} | Registro de Actividades
+    {{ 'Editar usuario' if usuario.IdUsuario else 'Crear usuario' }} | TicketeraAbenis
 {% endblock %}
 
 {% block container_class %}contenedor-mantenimientos{% endblock %}
 
-{% block content %}
-<div class="usuarios-page">
+{% block menu_superior %}{% endblock %}
 
-    <!-- Encabezado -->
+{% block content %}
+
+<div class="usuarios-page usuario-edicion-page">
+
+    <!-- ENCABEZADO -->
     <div class="usuarios-header">
         <div>
-            <span class="usuarios-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
-
-            <h2>
-                {{ 'Editar usuario' if usuario.IdUsuario else 'Crear usuario' }}
-            </h2>
-
-            <p>
-                Administra los datos de acceso, perfil, empresa y grupo de trabajo.
-            </p>
+            <h2>{{ 'Editar usuario' if usuario.IdUsuario else 'Crear usuario' }}</h2>
+            <p>Administra los datos de acceso, perfil, empresa y grupo de trabajo.</p>
         </div>
-
     </div>
 
-    <!-- Errores de validación -->
+    <!-- ERRORES DE VALIDACIÓN -->
     {% if errores %}
     <div class="usuarios-alert error">
         <strong>Se encontraron errores en el formulario:</strong>
@@ -40,15 +35,14 @@
 
     <form method="post" class="usuario-form">
 
-        <!-- Datos generales -->
+        <!-- INFORMACIÓN DEL USUARIO -->
         <div class="usuario-form-card">
 
             <div class="usuario-form-heading">
                 <div class="usuario-form-icon">♙</div>
-
                 <div>
                     <h3>Información del usuario</h3>
-
+                    <p>Datos de identificación y contacto de la cuenta.</p>
                 </div>
             </div>
 
@@ -104,15 +98,14 @@
             </div>
         </div>
 
-        <!-- Asignaciones -->
+        <!-- ASIGNACIÓN ORGANIZACIONAL -->
         <div class="usuario-form-card">
 
             <div class="usuario-form-heading">
                 <div class="usuario-form-icon">▤</div>
-
                 <div>
                     <h3>Asignación organizacional</h3>
-
+                    <p>Define el perfil, empresa y grupo al que pertenece el usuario.</p>
                 </div>
             </div>
 
@@ -134,8 +127,6 @@
                         </option>
                         {% endfor %}
                     </select>
-
-
                 </div>
 
                 <div class="usuario-form-field">
@@ -154,8 +145,6 @@
                         </option>
                         {% endfor %}
                     </select>
-
-
                 </div>
 
                 <div class="usuario-form-field usuario-field-full">
@@ -173,18 +162,16 @@
 
                         <option value="">Selecciona primero una empresa</option>
                     </select>
-
                 </div>
 
             </div>
         </div>
 
-        <!-- Seguridad -->
+        <!-- SEGURIDAD Y ACCESO -->
         <div class="usuario-form-card">
 
             <div class="usuario-form-heading">
                 <div class="usuario-form-icon seguridad">♧</div>
-
                 <div>
                     <h3>Seguridad y acceso</h3>
                     <p>Configuración de contraseña y estado de la cuenta.</p>
@@ -194,8 +181,10 @@
             <div class="usuario-form-grid">
 
                 <div class="usuario-form-field usuario-field-full">
+
                     <label for="password">
                         {{ 'Contraseña (dejar vacía para conservarla)' if usuario.IdUsuario else 'Contraseña (mínimo 8 caracteres)' }}
+
                         {% if not usuario.IdUsuario %}
                             <span class="required">*</span>
                         {% endif %}
@@ -217,10 +206,13 @@
                             La contraseña debe tener al menos 8 caracteres.
                         {% endif %}
                     </small>
+
                 </div>
 
+                <!-- ESTADO DE LA CUENTA -->
                 <div class="usuario-active-control">
-                    <div>
+
+                    <div class="usuario-active-info">
                         <strong>Estado de la cuenta</strong>
                         <span>Permite o restringe el acceso del usuario al sistema.</span>
                     </div>
@@ -237,10 +229,13 @@
                     <span class="usuario-active-label">
                         Usuario activo
                     </span>
+
                 </div>
 
+                <!-- DISPONIBILIDAD EN LISTAS -->
                 <div class="usuario-active-control">
-                    <div>
+
+                    <div class="usuario-active-info">
                         <strong>Listas desplegables</strong>
                         <span>Permite seleccionar este usuario en filtros y otros formularios.</span>
                     </div>
@@ -259,13 +254,15 @@
                     <label class="usuario-active-label" for="mostrar_en_listas">
                         Mostrar en listas
                     </label>
+
                 </div>
 
             </div>
         </div>
 
-        <!-- Acciones -->
+        <!-- ACCIONES DEL FORMULARIO -->
         <div class="usuario-form-actions">
+
             <a class="usuarios-btn usuarios-btn-secondary"
                href="{{ url_for('maintenance.usuarios') }}">
                 Cancelar
@@ -275,11 +272,12 @@
                 <span>✓</span>
                 Guardar usuario
             </button>
+
         </div>
 
     </form>
 
-    <!-- Configuración 2FA: solo edición -->
+    <!-- CONFIGURACIÓN 2FA: SOLO EDICIÓN -->
     {% if usuario.IdUsuario %}
 
     <div class="usuario-form-card usuario-2fa-card">
@@ -332,7 +330,7 @@
 
 </div>
 
-<!-- Carga dinámica de grupos por empresa -->
+<!-- CARGA DINÁMICA DE GRUPOS POR EMPRESA -->
 <script>
 document.addEventListener("DOMContentLoaded", function () {
 

@@ -8,16 +8,16 @@
 
     <title>{% block title %}Sistema de Tickets{% endblock %}</title>
 
-    <!-- Estilos actuales: conservar estructura y componentes -->
+    <!-- Estilos actuales -->
     <link rel="stylesheet"
           href="{{ url_for('static', filename='css/style_oscuro.css') }}">
 
-    <!-- Nueva capa visual clara -->
+    <!-- Capa visual blanca -->
     <link rel="stylesheet"
           href="{{ url_for('static', filename='css/style_blanco.css') }}">
 
     <link rel="stylesheet"
-      href="{{ url_for('static', filename='css/tickets.css') }}">
+          href="{{ url_for('static', filename='css/tickets.css') }}">
 
     {% block extra_head %}{% endblock %}
 </head>
@@ -28,150 +28,143 @@
 
     {% if current_user.is_authenticated %}
 
-   
-<header class="internal-topbar">
+        <!-- MENÚ SUPERIOR: BLOQUE PERSONALIZABLE -->
+        {% block menu_superior %}
 
-    <!-- LOGOTIPOS -->
-    <a class="header-brand"
-       href="{{ url_for('tickets.listar_tickets') }}"
-       aria-label="ABENIS y TicketerAbenis">
+        <header class="internal-topbar">
 
-        <span class="abenis-brand">
-            <svg class="brand-a" viewBox="0 0 70 58">
-                <path d="M2 51 31 5 43 22 24 51Z" fill="#3d8d18"/>
-                <path d="M31 5 68 51H48L24 23Z" fill="#80bd16"/>
-                <path d="m24 23 19-1-19 29H2Z" fill="#58a91b"/>
-            </svg>
-            <span>ABENIS</span>
-        </span>
+            <!-- LOGOTIPOS -->
+            <a class="header-brand"
+               href="{{ url_for('tickets.listar_tickets') }}"
+               aria-label="ABENIS y TicketerAbenis">
 
-        <span class="brand-divider"></span>
+                <span class="abenis-brand">
+                    <svg class="brand-a" viewBox="0 0 70 58">
+                        <path d="M2 51 31 5 43 22 24 51Z" fill="#3d8d18"/>
+                        <path d="M31 5 68 51H48L24 23Z" fill="#80bd16"/>
+                        <path d="m24 23 19-1-19 29H2Z" fill="#58a91b"/>
+                    </svg>
+                    <span>ABENIS</span>
+                </span>
 
-        <span class="ticketer-brand">
-            <svg class="ticketer-mark" viewBox="0 0 74 55">
-                <rect x="2" y="2" width="69" height="43"
-                      rx="5" fill="none" stroke="#26313b" stroke-width="5"/>
-                <path d="M15 36 32 10 39 20 28 36Z" fill="#3d8d18"/>
-                <path d="m32 10 23 26H43L28 20Z" fill="#80bd16"/>
-                <path d="m43 18 5 5-8 0Z" fill="#fff"/>
-                <rect x="45" y="13" width="13" height="5"
-                      rx="2" fill="#80bd16"/>
-                <path d="m47 25 3 3 6-7" fill="none"
-                      stroke="#3d8d18" stroke-width="3"
-                      stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M10 50h55" stroke="#26313b"
-                      stroke-width="5" stroke-linecap="round"/>
-            </svg>
+                <span class="brand-divider"></span>
 
-            <span class="ticketer-word">
-                Ticketer<span class="word-a">A</span>benis
-            </span>
-        </span>
+                <span class="ticketer-brand">
+                    <svg class="ticketer-mark" viewBox="0 0 74 55">
+                        <rect x="2" y="2" width="69" height="43"
+                              rx="5" fill="none" stroke="#26313b" stroke-width="5"/>
+                        <path d="M15 36 32 10 39 20 28 36Z" fill="#3d8d18"/>
+                        <path d="m32 10 23 26H43L28 20Z" fill="#80bd16"/>
+                        <path d="m43 18 5 5-8 0Z" fill="#fff"/>
+                        <rect x="45" y="13" width="13" height="5"
+                              rx="2" fill="#80bd16"/>
+                        <path d="m47 25 3 3 6-7" fill="none"
+                              stroke="#3d8d18" stroke-width="3"
+                              stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M10 50h55" stroke="#26313b"
+                              stroke-width="5" stroke-linecap="round"/>
+                    </svg>
 
-    </a>
+                    <span class="ticketer-word">
+                        Ticketer<span class="word-a">A</span>benis
+                    </span>
+                </span>
 
-    <!-- MENÚ DE NAVEGACIÓN -->
-    <nav class="internal-options">
+            </a>
 
-        <a href="{{ url_for('tickets.listar_tickets') }}"
-           class="internal-option">
+            <!-- MENÚ DE NAVEGACIÓN -->
+            <nav class="internal-options">
 
-            <span class="internal-option-icon cyan">⌂</span>
-            <span class="internal-option-text">
-                <strong>Inicio</strong>
-                <small>Consulta y seguimiento</small>
-            </span>
-        </a>
+                <a href="{{ url_for('tickets.listar_tickets') }}"
+                   class="internal-option">
 
-        {% if not current_user.EsAdministrador and not current_user.EsCliente %}
-        <a href="{{ url_for('tickets.nuevo_ticket') }}"
-           class="internal-option">
+                    <span class="internal-option-icon cyan">⌂</span>
+                    <span class="internal-option-text">
+                        <strong>Inicio</strong>
+                        <small>Consulta y seguimiento</small>
+                    </span>
+                </a>
 
-            <span class="internal-option-icon blue">＋</span>
-            <span class="internal-option-text">
-                <strong>Nuevo Ticket</strong>
-                <small>Crear una solicitud</small>
-            </span>
-        </a>
-        {% endif %}
+                {% if not current_user.EsAdministrador and not current_user.EsCliente %}
+                <a href="{{ url_for('tickets.nuevo_ticket') }}"
+                   class="internal-option">
 
-        {% if not current_user.EsCliente %}
-        <a href="{{ url_for('tickets.gestion_tickets') }}"
-           class="internal-option">
+                    <span class="internal-option-icon blue">＋</span>
+                    <span class="internal-option-text">
+                        <strong>Nuevo Ticket</strong>
+                        <small>Crear una solicitud</small>
+                    </span>
+                </a>
+                {% endif %}
 
-            <span class="internal-option-icon cyan">▦</span>
-            <span class="internal-option-text">
-                <strong>Tablero Kanban</strong>
-                <small>Gestión de estados</small>
-            </span>
-        </a>
-        {% endif %}
 
-        {% if current_user.EsAdministrador or current_user.EsCliente %}
-        <a href="{{ url_for('estadisticas.pagina_estadisticas') }}"
-           class="internal-option">
 
-            <span class="internal-option-icon blue">▥</span>
-            <span class="internal-option-text">
-                <strong>Estadísticas</strong>
-                <small>Informes e indicadores</small>
-            </span>
-        </a>
-        {% endif %}
+                {% if current_user.EsAdministrador or current_user.EsCliente %}
+                <a href="{{ url_for('estadisticas.pagina_estadisticas') }}"
+                   class="internal-option">
 
-        {% if current_user.EsAdministrador %}
-        <a href="{{ url_for('maintenance.index') }}"
-           class="internal-option">
+                    <span class="internal-option-icon blue">▥</span>
+                    <span class="internal-option-text">
+                        <strong>Estadísticas</strong>
+                        <small>Informes e indicadores</small>
+                    </span>
+                </a>
+                {% endif %}
 
-            <span class="internal-option-icon cyan">⚙</span>
-            <span class="internal-option-text">
-                <strong>Mantención de tablas y parámetros</strong>
-                <small>Administración del sistema</small>
-            </span>
-        </a>
-        {% endif %}
+                {% if current_user.EsAdministrador %}
+                <a href="{{ url_for('maintenance.index') }}"
+                   class="internal-option">
 
-        {% if current_user.EsAdministrador %}
-        <a href="{{ url_for('informes.pagina_informes') }}"
-           class="internal-option">
+                    <span class="internal-option-icon cyan">⚙</span>
+                    <span class="internal-option-text">
+                        <strong>Mantención de tablas y parámetros</strong>
+                        <small>Administración del sistema</small>
+                    </span>
+                </a>
+                {% endif %}
 
-            <span class="internal-option-icon cyan">⚙</span>
-            <span class="internal-option-text">
-                <strong>Generación de Informes</strong>
-                <small>Administración del sistema</small>
-            </span>
-        </a>
-        {% endif %}
+                {% if current_user.EsAdministrador %}
+                <a href="{{ url_for('informes.pagina_informes') }}"
+                   class="internal-option">
 
-    </nav>
+                    <span class="internal-option-icon cyan">⚙</span>
+                    <span class="internal-option-text">
+                        <strong>Generación de Informes</strong>
+                        <small>Administración del sistema</small>
+                    </span>
+                </a>
+                {% endif %}
 
-    <!-- PERFIL Y CIERRE DE SESIÓN -->
-    <div class="user-profile">
+            </nav>
 
-        <div class="profile-avatar">♙</div>
+            <!-- PERFIL Y CIERRE DE SESIÓN -->
+            <div class="user-profile">
 
-        <div class="profile-information">
-            <strong>
-                {{ current_user.NombreCompleto or current_user.Usuario }}
-            </strong>
+                <div class="profile-avatar">♙</div>
 
-            <small>
-                {{ current_user.empresa.NombreEmpresa
-                   if current_user.empresa
-                   else 'Sin empresa asignada' }}
-            </small>
-        </div>
+                <div class="profile-information">
+                    <strong>
+                        {{ current_user.NombreCompleto or current_user.Usuario }}
+                    </strong>
 
-        <a href="{{ url_for('auth.logout') }}"
-           class="logout-button">
-            <span>↪</span>
-            Cerrar sesión
-        </a>
+                    <small>
+                        {{ current_user.empresa.NombreEmpresa
+                           if current_user.empresa
+                           else 'Sin empresa asignada' }}
+                    </small>
+                </div>
 
-    </div>
+                <a href="{{ url_for('auth.logout') }}"
+                   class="logout-button">
+                    <span>↪</span>
+                    Cerrar sesión
+                </a>
 
-</header>
+            </div>
 
+        </header>
+
+        {% endblock %}
 
     {% endif %}
 

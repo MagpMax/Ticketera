@@ -1,71 +1,138 @@
+
 {% extends 'base.html' %}
-{% block title %}Mantención de tablas y parámetros | Registro de Actividades{% endblock %}
+{% block title %}Mantención de tablas y parámetros | TicketeraAbenis{% endblock %}
 {% block container_class %}contenedor-mantenimientos{% endblock %}
 
 {% block content %}
-<div class="usuarios-page mantenimiento-index-page">
-    <header class="usuarios-header">
+<div class="mantenimiento-layout">
+
+    <!-- ENCABEZADO -->
+    <header class="mantenimiento-header">
         <div>
-            <span class="usuarios-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
+            <span class="mantenimiento-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
             <h2>Mantención de tablas y parámetros</h2>
-            <p>Selecciona el mantenedor que deseas administrar.</p>
+            <p>Administra los usuarios, perfiles y parámetros de TicketeraAbenis.</p>
         </div>
     </header>
 
-    <nav class="mantenimiento-index-options" aria-label="Mantenedores">
-        <a class="internal-option" href="{{ url_for('maintenance.usuarios') }}">
-            <span class="internal-option-icon blue">♙</span>
-            <span class="internal-option-text">
-                <strong>Mantención de usuarios</strong>
-                <small>Cuentas y asignaciones</small>
-            </span>
-            <span class="option-arrow">→</span>
-        </a>
+    <!-- DOS COLUMNAS -->
+    <div class="mantenimiento-columns">
 
-        <a class="internal-option" href="{{ url_for('maintenance.perfiles') }}">
-            <span class="internal-option-icon cyan">⚙</span>
-            <span class="internal-option-text">
-                <strong>Roles y perfiles</strong>
-                <small>Perfiles y privilegios</small>
-            </span>
-            <span class="option-arrow">→</span>
-        </a>
+        <!-- MENÚ IZQUIERDO -->
+        <aside class="mantenimiento-sidebar">
 
-        <a class="internal-option" href="{{ url_for('maintenance.tipos_ticket') }}">
-            <span class="internal-option-icon blue">▤</span>
-            <span class="internal-option-text">
-                <strong>Tipos de ticket</strong>
-                <small>Categorías de atención</small>
-            </span>
-            <span class="option-arrow">→</span>
-        </a>
+            <div class="mantenimiento-sidebar-title">
+                <span class="sidebar-title-icon">⚙</span>
+                <div>
+                    <strong>Mantenedores</strong>
+                    <small>Configuración del sistema</small>
+                </div>
+            </div>
 
-        <a class="internal-option" href="{{ url_for('maintenance.empresas') }}">
-            <span class="internal-option-icon cyan">▦</span>
-            <span class="internal-option-text">
-                <strong>Empresas</strong>
-                <small>Empresas y asignaciones</small>
-            </span>
-            <span class="option-arrow">→</span>
-        </a>
+            <nav class="mantenimiento-menu" aria-label="Mantenedores">
 
-        <a class="internal-option" href="{{ url_for('maintenance.grupos') }}">
-            <span class="internal-option-icon blue">♧</span>
-            <span class="internal-option-text">
-                <strong>Grupos de trabajo</strong>
-                <small>Grupos y empresas asociadas</small>
-            </span>
-            <span class="option-arrow">→</span>
-        </a>
+                <a class="maintenance-link active"
+                   href="{{ url_for('maintenance.usuarios') }}"
+                   target="mantenimiento-frame">
+                    <span class="maintenance-icon">♙</span>
+                    <span class="maintenance-text">
+                        <strong>Usuarios</strong>
+                        <small>Cuentas y asignaciones</small>
+                    </span>
+                    <span class="maintenance-arrow">›</span>
+                </a>
 
-        <a class="internal-option" href="{{ url_for('maintenance.slas') }}">
-            <span class="internal-option-icon cyan">◷</span>
-            <span class="internal-option-text">
-                <strong>Acuerdos de nivel de servicio</strong>
-                <small>Tiempos por empresa y grupo</small>
-            </span>
-            <span class="option-arrow">→</span>
-        </a>
-    </nav>
+                <a class="maintenance-link"
+                   href="{{ url_for('maintenance.perfiles') }}"
+                   target="mantenimiento-frame">
+                    <span class="maintenance-icon">⚙</span>
+                    <span class="maintenance-text">
+                        <strong>Roles y perfiles</strong>
+                        <small>Perfiles y privilegios</small>
+                    </span>
+                    <span class="maintenance-arrow">›</span>
+                </a>
+
+                <a class="maintenance-link"
+                   href="{{ url_for('maintenance.tipos_ticket') }}"
+                   target="mantenimiento-frame">
+                    <span class="maintenance-icon">▤</span>
+                    <span class="maintenance-text">
+                        <strong>Tipos de ticket</strong>
+                        <small>Categorías de atención</small>
+                    </span>
+                    <span class="maintenance-arrow">›</span>
+                </a>
+
+                <a class="maintenance-link"
+                   href="{{ url_for('maintenance.empresas') }}"
+                   target="mantenimiento-frame">
+                    <span class="maintenance-icon">▦</span>
+                    <span class="maintenance-text">
+                        <strong>Empresas</strong>
+                        <small>Empresas y asignaciones</small>
+                    </span>
+                    <span class="maintenance-arrow">›</span>
+                </a>
+
+                <a class="maintenance-link"
+                   href="{{ url_for('maintenance.grupos') }}"
+                   target="mantenimiento-frame">
+                    <span class="maintenance-icon">♧</span>
+                    <span class="maintenance-text">
+                        <strong>Grupos de trabajo</strong>
+                        <small>Grupos y empresas asociadas</small>
+                    </span>
+                    <span class="maintenance-arrow">›</span>
+                </a>
+
+                <a class="maintenance-link"
+                   href="{{ url_for('maintenance.slas') }}"
+                   target="mantenimiento-frame">
+                    <span class="maintenance-icon">◷</span>
+                    <span class="maintenance-text">
+                        <strong>Acuerdos de nivel de servicio</strong>
+                        <small>Tiempos por empresa y grupo</small>
+                    </span>
+                    <span class="maintenance-arrow">›</span>
+                </a>
+
+            </nav>
+
+            <div class="maintenance-sidebar-footer">
+                <span>●</span> Parámetros del sistema
+            </div>
+
+        </aside>
+
+        <!-- PANEL DERECHO -->
+        <main class="mantenimiento-workspace">
+
+            <iframe
+                name="mantenimiento-frame"
+                id="mantenimiento-frame"
+                src="{{ url_for('maintenance.usuarios') }}"
+                title="Panel de mantención"
+                loading="eager">
+            </iframe>
+
+        </main>
+
+    </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const links = document.querySelectorAll('.maintenance-link');
+
+    links.forEach(link => {
+        link.addEventListener('click', function () {
+            links.forEach(item => item.classList.remove('active'));
+            this.classList.add('active');
+        });
+    });
+
+});
+</script>
 {% endblock %}

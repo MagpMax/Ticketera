@@ -1,30 +1,30 @@
 
 {% extends 'base.html' %}
 
-{% block title %}Mantención de usuarios | Registro de Actividades{% endblock %}
+{% block title %}Mantención de usuarios | TicketeraAbenis{% endblock %}
 {% block container_class %}contenedor-mantenimientos{% endblock %}
 
+
+{% block menu_superior %}{% endblock %}
+
 {% block content %}
+
 <div class="usuarios-page">
 
-    <!-- Encabezado -->
+    <!-- ENCABEZADO -->
     <div class="usuarios-header">
         <div>
-            <span class="usuarios-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
             <h2>Mantención de usuarios</h2>
             <p>Consulta y actualiza las cuentas, perfiles, empresas y grupos asignados.</p>
         </div>
+            <div class="usuarios-summary-count">
+                <strong>{{ usuarios|length }}</strong>
+                <span>usuarios del sistema</span>
+            </div>
 
-        <div class="usuarios-actions">
-            <a class="usuarios-btn usuarios-btn-primary"
-               href="{{ url_for('maintenance.editar_usuario') }}">
-                <span>＋</span> Crear usuario
-            </a>
-
-        </div>
     </div>
 
-    <!-- Mensajes del sistema -->
+    <!-- MENSAJES -->
     {% with mensajes = get_flashed_messages(with_categories=true) %}
         {% for categoria, mensaje in mensajes %}
             <div class="usuarios-alert flash-notification {{ categoria }}">
@@ -33,21 +33,9 @@
         {% endfor %}
     {% endwith %}
 
-    <!-- Resumen -->
-    <div class="usuarios-summary">
-        <div class="usuarios-summary-icon">♙</div>
 
-        <div>
-            <strong>Usuarios registrados</strong>
-            <span>Administración de cuentas y asignaciones</span>
-        </div>
 
-        <div class="usuarios-summary-count">
-            {{ usuarios|length }}
-        </div>
-    </div>
-
-    <!-- Tabla -->
+    <!-- TABLA -->
     <div class="usuarios-table-card">
 
         <div class="usuarios-table-heading">
@@ -56,11 +44,16 @@
                 <p>Detalle de cuentas registradas en el sistema</p>
             </div>
 
-            <span class="usuarios-table-label">CUENTAS</span>
+                 <a class="usuarios-btn usuarios-btn-primary"
+               href="{{ url_for('maintenance.editar_usuario') }}">
+                <span>＋</span> Crear usuario
+            </a>
         </div>
 
         <div class="usuarios-table-wrapper">
+
             <table class="usuarios-table">
+
                 <thead>
                     <tr>
                         <th>Usuario</th>
@@ -71,13 +64,14 @@
                         <th>Grupo</th>
                         <th>Estado</th>
                         <th>2FA inicial</th>
-                        <th class="text-center">Acción</th>
+                        <th class="text-center">Acciones</th>
                     </tr>
                 </thead>
 
                 <tbody>
                     {% for usuario in usuarios %}
                     <tr>
+
                         <td>
                             <span class="usuario-identificador">
                                 {{ usuario.Usuario }}
@@ -132,9 +126,10 @@
 
                         <td class="text-center">
                             <div class="usuarios-row-actions">
+
                                 <a class="usuario-edit-btn"
                                    href="{{ url_for('maintenance.editar_usuario', user_id=usuario.IdUsuario) }}">
-                                    <span>✎</span> Editar
+                                    ✎ Editar
                                 </a>
 
                                 <form method="post"
@@ -142,11 +137,14 @@
                                       onsubmit="return confirm('¿Eliminar este usuario?');">
 
                                     <button type="submit" class="usuario-delete-btn">
-                                        <span>✕</span> Eliminar
+                                        ✕ Eliminar
                                     </button>
+
                                 </form>
+
                             </div>
                         </td>
+
                     </tr>
 
                     {% else %}
@@ -159,6 +157,7 @@
                     </tr>
                     {% endfor %}
                 </tbody>
+
             </table>
         </div>
 
@@ -166,7 +165,9 @@
             <span>Registro de Actividades</span>
             <span>{{ usuarios|length }} usuario(s) en total</span>
         </div>
+
     </div>
 
 </div>
+
 {% endblock %}

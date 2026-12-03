@@ -6,15 +6,14 @@
 {% endblock %}
 
 {% block container_class %}contenedor-mantenimientos{% endblock %}
+{% block menu_superior %}{% endblock %}
 
 {% block content %}
-<div class="usuarios-page grupos-page">
+<div class="usuarios-page grupos-page grupo-edicion-page">
 
     <!-- Encabezado -->
     <div class="usuarios-header">
         <div>
-            <span class="usuarios-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
-
             <h2>
                 {{ 'Editar grupo de trabajo' if grupo.IdGrupo else 'Crear grupo de trabajo' }}
             </h2>
@@ -23,7 +22,6 @@
                 Configura el grupo y las empresas que estarán asociadas.
             </p>
         </div>
-
     </div>
 
     <!-- Errores -->

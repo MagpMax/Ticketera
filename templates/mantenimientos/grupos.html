@@ -3,6 +3,7 @@
 
 {% block title %}Mantención de grupos de trabajo | Registro de Actividades{% endblock %}
 {% block container_class %}contenedor-mantenimientos{% endblock %}
+{% block menu_superior %}{% endblock %}
 
 {% block content %}
 <div class="usuarios-page grupos-page">
@@ -10,17 +11,13 @@
     <!-- Encabezado -->
     <div class="usuarios-header">
         <div>
-            <span class="usuarios-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
             <h2>Mantención de grupos de trabajo</h2>
             <p>Asocia cada grupo con una o más empresas.</p>
         </div>
 
-        <div class="usuarios-actions">
-            <a class="usuarios-btn usuarios-btn-primary"
-               href="{{ url_for('maintenance.editar_grupo') }}">
-                <span>＋</span> Crear grupo
-            </a>
-
+        <div class="usuarios-summary-count">
+            <strong>{{ grupos|length }}</strong>
+            <span>grupos registrados</span>
         </div>
     </div>
 
@@ -33,30 +30,19 @@
         {% endfor %}
     {% endwith %}
 
-    <!-- Resumen -->
-    <div class="usuarios-summary">
-        <div class="usuarios-summary-icon">▥</div>
-
-        <div>
-            <strong>Grupos registrados</strong>
-
-        </div>
-
-        <div class="usuarios-summary-count">
-            {{ grupos|length }}
-        </div>
-    </div>
-
     <!-- Tabla -->
     <div class="usuarios-table-card">
 
         <div class="usuarios-table-heading">
             <div>
                 <h3>Listado de grupos de trabajo</h3>
-
+                <p>Detalle de grupos y empresas asociadas</p>
             </div>
 
-            <span class="usuarios-table-label">GRUPOS</span>
+            <a class="usuarios-btn usuarios-btn-primary"
+               href="{{ url_for('maintenance.editar_grupo') }}">
+                <span>＋</span> Crear grupo
+            </a>
         </div>
 
         <div class="usuarios-table-wrapper">
@@ -66,7 +52,7 @@
                     <tr>
                         <th>Grupo de trabajo</th>
                         <th>Empresas asociadas</th>
-                        <th class="text-center">Acción</th>
+                        <th class="text-center">Acciones</th>
                     </tr>
                 </thead>
 

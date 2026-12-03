@@ -6,15 +6,14 @@
 {% endblock %}
 
 {% block container_class %}contenedor-mantenimientos{% endblock %}
+{% block menu_superior %}{% endblock %}
 
 {% block content %}
-<div class="usuarios-page empresas-page">
+<div class="usuarios-page empresas-page empresa-edicion-page">
 
     <!-- Encabezado -->
     <div class="usuarios-header">
         <div>
-            <span class="usuarios-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
-
             <h2>
                 {{ 'Editar empresa' if empresa.IdEmpresa else 'Crear empresa' }}
             </h2>
@@ -23,7 +22,6 @@
                 Configura la información de las empresas disponibles para asignar a los usuarios.
             </p>
         </div>
-
     </div>
 
     <!-- Errores de validación -->

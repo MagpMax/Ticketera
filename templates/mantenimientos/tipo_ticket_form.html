@@ -6,15 +6,14 @@
 {% endblock %}
 
 {% block container_class %}contenedor-mantenimientos{% endblock %}
+{% block menu_superior %}{% endblock %}
 
 {% block content %}
-<div class="usuarios-page tipos-ticket-page">
+<div class="usuarios-page tipos-ticket-page tipo-ticket-edicion-page">
 
     <!-- Encabezado -->
     <div class="usuarios-header">
         <div>
-            <span class="usuarios-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
-
             <h2>
                 {{ 'Editar tipo de ticket' if tipo.IdTipoTicket else 'Crear tipo de ticket' }}
             </h2>
@@ -23,14 +22,12 @@
                 Configura los tipos disponibles para clasificar las solicitudes del sistema.
             </p>
         </div>
-
     </div>
 
     <!-- Errores -->
     {% if errores %}
     <div class="usuarios-alert error">
         <strong>Se encontraron errores en el formulario:</strong>
-
         <ul>
             {% for error in errores %}
                 <li>{{ error }}</li>
@@ -41,7 +38,6 @@
 
     <form method="post" class="usuario-form">
 
-        <!-- Información del tipo -->
         <div class="usuario-form-card">
 
             <div class="usuario-form-heading">

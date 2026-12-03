@@ -2,19 +2,20 @@
 {% extends 'base.html' %}
 
 {% block title %}
-    {{ 'Editar perfil' if perfil.IdPerfil else 'Crear perfil' }} | Registro de Actividades
+    {{ 'Editar perfil' if perfil.IdPerfil else 'Crear perfil' }} | TicketeraAbenis
 {% endblock %}
 
 {% block container_class %}contenedor-mantenimientos{% endblock %}
 
-{% block content %}
-<div class="usuarios-page perfiles-page">
+{% block menu_superior %}{% endblock %}
 
-    <!-- Encabezado -->
+{% block content %}
+
+<div class="usuarios-page perfiles-page perfil-edicion-page">
+
+    <!-- ENCABEZADO -->
     <div class="usuarios-header">
         <div>
-            <span class="usuarios-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
-
             <h2>
                 {{ 'Editar perfil' if perfil.IdPerfil else 'Crear perfil' }}
             </h2>
@@ -23,10 +24,9 @@
                 Configura el nombre del perfil y sus privilegios de administración.
             </p>
         </div>
-
     </div>
 
-    <!-- Errores -->
+    <!-- ERRORES -->
     {% if errores %}
     <div class="usuarios-alert error">
         <strong>Se encontraron errores en el formulario:</strong>
@@ -41,7 +41,7 @@
 
     <form method="post" class="usuario-form">
 
-        <!-- Información del perfil -->
+        <!-- INFORMACIÓN DEL PERFIL -->
         <div class="usuario-form-card">
 
             <div class="usuario-form-heading">
@@ -56,6 +56,7 @@
             <div class="usuario-form-grid">
 
                 <div class="usuario-form-field usuario-field-full">
+
                     <label for="nombre">
                         Nombre del perfil <span class="required">*</span>
                     </label>
@@ -72,12 +73,13 @@
                     <small>
                         Ingresa un nombre descriptivo para identificar este perfil.
                     </small>
+
                 </div>
 
             </div>
         </div>
 
-        <!-- Privilegios -->
+        <!-- PERMISOS Y PRIVILEGIOS -->
         <div class="usuario-form-card">
 
             <div class="usuario-form-heading">
@@ -92,6 +94,7 @@
             <div class="perfil-permisos-container">
 
                 <div class="perfil-permisos-info">
+
                     <div class="perfil-permisos-icon">⚙</div>
 
                     <div>
@@ -100,6 +103,7 @@
                             Permite administrar tablas y parámetros del sistema.
                         </p>
                     </div>
+
                 </div>
 
                 <label class="perfil-admin-switch">
@@ -124,6 +128,7 @@
 
             <div class="perfil-permisos-notice">
                 <span>ⓘ</span>
+
                 <p>
                     Al habilitar esta opción, el perfil tendrá privilegios para
                     administrar tablas y parámetros. Verifica que esta asignación
@@ -133,7 +138,7 @@
 
         </div>
 
-        <!-- Acciones -->
+        <!-- ACCIONES -->
         <div class="usuario-form-actions">
 
             <a class="usuarios-btn usuarios-btn-secondary"
@@ -152,6 +157,7 @@
 
 </div>
 
+<!-- ACTUALIZACIÓN DINÁMICA DE ETIQUETA -->
 <script>
 document.addEventListener("DOMContentLoaded", function () {
 
@@ -160,12 +166,14 @@ document.addEventListener("DOMContentLoaded", function () {
     const nombrePerfil = document.getElementById("nombre");
 
     function actualizarEtiqueta() {
+
         if (administrador.checked) {
             etiqueta.textContent = "Administrador";
         } else {
-            etiqueta.textContent = nombrePerfil.value.trim().toLowerCase() === "cliente"
-                ? "Cliente"
-                : "Usuario estándar";
+            etiqueta.textContent =
+                nombrePerfil.value.trim().toLowerCase() === "cliente"
+                    ? "Cliente"
+                    : "Usuario estándar";
         }
     }
 

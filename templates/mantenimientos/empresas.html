@@ -3,6 +3,7 @@
 
 {% block title %}Mantención de empresas | Registro de Actividades{% endblock %}
 {% block container_class %}contenedor-mantenimientos{% endblock %}
+{% block menu_superior %}{% endblock %}
 
 {% block content %}
 <div class="usuarios-page empresas-page">
@@ -10,17 +11,13 @@
     <!-- Encabezado -->
     <div class="usuarios-header">
         <div>
-            <span class="usuarios-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
             <h2>Mantención de empresas</h2>
             <p>Administra las empresas asignables a los usuarios.</p>
         </div>
 
-        <div class="usuarios-actions">
-            <a class="usuarios-btn usuarios-btn-primary"
-               href="{{ url_for('maintenance.editar_empresa') }}">
-                <span>＋</span> Crear empresa
-            </a>
-
+        <div class="usuarios-summary-count">
+            <strong>{{ empresas|length }}</strong>
+            <span>empresas registradas</span>
         </div>
     </div>
 
@@ -33,30 +30,19 @@
         {% endfor %}
     {% endwith %}
 
-    <!-- Resumen -->
-    <div class="usuarios-summary">
-        <div class="usuarios-summary-icon">▦</div>
-
-        <div>
-            <strong>Empresas registradas</strong>
-
-        </div>
-
-        <div class="usuarios-summary-count">
-            {{ empresas|length }}
-        </div>
-    </div>
-
     <!-- Tabla -->
     <div class="usuarios-table-card">
 
         <div class="usuarios-table-heading">
             <div>
                 <h3>Listado de empresas</h3>
-
+                <p>Detalle de las empresas registradas en el sistema</p>
             </div>
 
-            <span class="usuarios-table-label">EMPRESAS</span>
+            <a class="usuarios-btn usuarios-btn-primary"
+               href="{{ url_for('maintenance.editar_empresa') }}">
+                <span>＋</span> Crear empresa
+            </a>
         </div>
 
         <div class="usuarios-table-wrapper">
@@ -65,7 +51,7 @@
                 <thead>
                     <tr>
                         <th>Empresa</th>
-                        <th class="text-center">Acción</th>
+                        <th class="text-center">Acciones</th>
                     </tr>
                 </thead>
 

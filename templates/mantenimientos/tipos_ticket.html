@@ -3,28 +3,23 @@
 
 {% block title %}Mantención de tipos de ticket | Registro de Actividades{% endblock %}
 {% block container_class %}contenedor-mantenimientos{% endblock %}
+{% block menu_superior %}{% endblock %}
 
 {% block content %}
 <div class="usuarios-page tipos-ticket-page">
 
-    <!-- Encabezado -->
     <div class="usuarios-header">
         <div>
-            <span class="usuarios-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
             <h2>Mantención de tipos de ticket</h2>
             <p>Administra los tipos disponibles al ingresar tickets.</p>
         </div>
 
-        <div class="usuarios-actions">
-            <a class="usuarios-btn usuarios-btn-primary"
-               href="{{ url_for('maintenance.editar_tipo_ticket') }}">
-                <span>＋</span> Crear tipo
-            </a>
-
+        <div class="usuarios-summary-count">
+            <strong>{{ tipos_ticket|length }}</strong>
+            <span>tipos de ticket registrados</span>
         </div>
     </div>
 
-    <!-- Mensajes -->
     {% with mensajes = get_flashed_messages(with_categories=true) %}
         {% for categoria, mensaje in mensajes %}
             <div class="usuarios-alert flash-notification {{ categoria }}">
@@ -33,30 +28,18 @@
         {% endfor %}
     {% endwith %}
 
-    <!-- Resumen -->
-    <div class="usuarios-summary">
-        <div class="usuarios-summary-icon">▤</div>
-
-        <div>
-            <strong>Tipos de ticket registrados</strong>
-
-        </div>
-
-        <div class="usuarios-summary-count">
-            {{ tipos_ticket|length }}
-        </div>
-    </div>
-
-    <!-- Tabla -->
     <div class="usuarios-table-card">
 
         <div class="usuarios-table-heading">
             <div>
                 <h3>Listado de tipos de ticket</h3>
-
+                <p>Detalle de las categorías disponibles en el sistema</p>
             </div>
 
-            <span class="usuarios-table-label">CATEGORÍAS</span>
+            <a class="usuarios-btn usuarios-btn-primary"
+               href="{{ url_for('maintenance.editar_tipo_ticket') }}">
+                <span>＋</span> Crear tipo
+            </a>
         </div>
 
         <div class="usuarios-table-wrapper">
@@ -65,7 +48,7 @@
                 <thead>
                     <tr>
                         <th>Tipo de ticket</th>
-                        <th class="text-center">Acción</th>
+                        <th class="text-center">Acciones</th>
                     </tr>
                 </thead>
 
@@ -75,7 +58,6 @@
                         <td>
                             <div class="tipo-ticket-identificador">
                                 <span class="tipo-ticket-icon">▤</span>
-
                                 <span>{{ tipo.NombreTipo }}</span>
                             </div>
                         </td>

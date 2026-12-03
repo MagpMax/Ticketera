@@ -1,30 +1,29 @@
 
 {% extends 'base.html' %}
 
-{% block title %}Mantención de roles y perfiles | Registro de Actividades{% endblock %}
+{% block title %}Mantención de roles y perfiles | TicketeraAbenis{% endblock %}
 {% block container_class %}contenedor-mantenimientos{% endblock %}
 
+{% block menu_superior %}{% endblock %}
+
 {% block content %}
+
 <div class="usuarios-page perfiles-page">
 
-    <!-- Encabezado -->
+    <!-- ENCABEZADO -->
     <div class="usuarios-header">
         <div>
-            <span class="usuarios-eyebrow">ADMINISTRACIÓN DEL SISTEMA</span>
             <h2>Mantención de roles y perfiles</h2>
-
+            <p>Administra los roles y privilegios de acceso al sistema.</p>
         </div>
 
-        <div class="usuarios-actions">
-            <a class="usuarios-btn usuarios-btn-primary"
-               href="{{ url_for('maintenance.editar_perfil') }}">
-                <span>＋</span> Crear perfil
-            </a>
-
+        <div class="usuarios-summary-count">
+            <strong>{{ perfiles|length }}</strong>
+            <span>perfiles del sistema</span>
         </div>
     </div>
 
-    <!-- Mensajes -->
+    <!-- MENSAJES -->
     {% with mensajes = get_flashed_messages(with_categories=true) %}
         {% for categoria, mensaje in mensajes %}
             <div class="usuarios-alert flash-notification {{ categoria }}">
@@ -33,45 +32,39 @@
         {% endfor %}
     {% endwith %}
 
-    <!-- Resumen -->
-    <div class="usuarios-summary">
-        <div class="usuarios-summary-icon">♙</div>
-
-        <div>
-            <strong>Perfiles registrados</strong>
-            <span>Administración de roles y privilegios del sistema</span>
-        </div>
-
-        <div class="usuarios-summary-count">
-            {{ perfiles|length }}
-        </div>
-    </div>
-
-    <!-- Tabla -->
+    <!-- TABLA -->
     <div class="usuarios-table-card">
 
         <div class="usuarios-table-heading">
             <div>
                 <h3>Listado de roles y perfiles</h3>
-
+                <p>Detalle de perfiles y privilegios de administración</p>
             </div>
 
-            <span class="usuarios-table-label">PERFILES</span>
+            <a class="usuarios-btn usuarios-btn-primary"
+               href="{{ url_for('maintenance.editar_perfil') }}">
+                <span>＋</span> Crear perfil
+            </a>
         </div>
 
         <div class="usuarios-table-wrapper">
+
             <table class="usuarios-table perfiles-table">
+
                 <thead>
                     <tr>
                         <th>Perfil</th>
                         <th>Privilegios de administración</th>
-                        <th class="text-center">Acción</th>
+                        <th class="text-center">Acciones</th>
                     </tr>
                 </thead>
 
                 <tbody>
+
                     {% for perfil in perfiles %}
+
                     <tr>
+
                         <td>
                             <span class="perfil-identificador">
                                 {{ perfil.NombrePerfil }}
@@ -80,42 +73,57 @@
 
                         <td>
                             {% if perfil.EsAdministrador %}
+
                                 <span class="perfil-privilegio administrador">
                                     <span></span> Administrador
                                 </span>
+
                             {% elif perfil.NombrePerfil|lower == 'cliente' %}
+
                                 <span class="perfil-privilegio estandar">
                                     <span></span> Cliente
                                 </span>
+
                             {% else %}
+
                                 <span class="perfil-privilegio estandar">
                                     <span></span> Usuario estándar
                                 </span>
+
                             {% endif %}
                         </td>
 
+                        <!-- ACCIONES -->
                         <td class="text-center">
+
                             <div class="usuarios-row-actions">
 
                                 <a class="usuario-edit-btn"
-                                   href="{{ url_for('maintenance.editar_perfil', perfil_id=perfil.IdPerfil) }}">
-                                    <span>✎</span> Editar
+                                   href="{{ url_for('maintenance.editar_perfil', perfil_id=perfil.IdPerfil) }}"
+                                   title="Editar perfil">
+                                    ✎ Editar
                                 </a>
 
                                 <form method="post"
                                       action="{{ url_for('maintenance.eliminar_perfil', perfil_id=perfil.IdPerfil) }}"
                                       onsubmit="return confirm('¿Eliminar este perfil?');">
 
-                                    <button type="submit" class="usuario-delete-btn">
-                                        <span>✕</span> Eliminar
+                                    <button type="submit"
+                                            class="usuario-delete-btn"
+                                            title="Eliminar perfil">
+                                        ✕ Eliminar
                                     </button>
+
                                 </form>
 
                             </div>
+
                         </td>
+
                     </tr>
 
                     {% else %}
+
                     <tr>
                         <td colspan="3" class="usuarios-empty">
                             <div class="usuarios-empty-icon">♙</div>
@@ -123,11 +131,16 @@
                             <p>Cuando se creen perfiles, aparecerán en este listado.</p>
                         </td>
                     </tr>
+
                     {% endfor %}
+
                 </tbody>
+
             </table>
+
         </div>
 
+        <!-- PIE -->
         <div class="usuarios-table-footer">
             <span>Registro de Actividades</span>
             <span>{{ perfiles|length }} perfil(es) en total</span>
@@ -136,4 +149,5 @@
     </div>
 
 </div>
+
 {% endblock %}
