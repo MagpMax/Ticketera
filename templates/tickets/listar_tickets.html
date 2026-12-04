@@ -1,8 +1,128 @@
 {% extends 'base.html' %}
 
-{% block title %}Tickets registrados | Sistema de Tickets{% endblock %}
+{% block title %}Tickets registrados | Sistema de Tickets
+<style>
+.ticket-actions-cell { white-space:nowrap; }
+.ticket-action-play {
+ display:inline-grid; place-items:center; width:32px; height:32px; margin-right:5px;
+ border:1px solid #b7dfc2; border-radius:50%; background:#e8f7ec; color:#198b3d;
+ font-size:15px; cursor:pointer; transition:transform .15s ease,background .15s ease;
+}
+.ticket-action-play:hover { background:#d4f0dc; transform:scale(1.06); }
+.ticket-action-play:disabled { opacity:.55; cursor:wait; }
+.ticket-action-finish {
+ display:inline-grid; place-items:center; width:34px; height:34px; padding:2px; margin-right:5px;
+ border:1px solid #b9d9c2; border-radius:7px; background:#edf8f0; color:#247344;
+ cursor:pointer; vertical-align:middle; transition:background .15s ease,transform .15s ease;
+}
+.ticket-action-finish:hover { background:#dff1e4; transform:scale(1.05); }
+.ticket-action-finish:disabled { opacity:.55; cursor:wait; transform:none; }
+.ticket-action-finish svg { display:block; width:29px; height:29px; }
+.finish-icon-square { fill:#e3f4e8; stroke:#258348; stroke-width:1.7; }
+.finish-icon-ticket { fill:#fff; stroke:#247344; stroke-width:1.5; stroke-linejoin:round; }
+.finish-icon-ticket-fold { fill:none; stroke:#247344; stroke-width:1.5; stroke-linejoin:round; }
+.finish-icon-check { fill:none; stroke:#159447; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.modal-finalizar-ticket {
+ width:min(480px,calc(100vw - 28px)); padding:0; border:1px solid #dce5ed;
+ border-radius:13px; background:#fff; color:#263445; box-shadow:0 20px 60px rgba(15,23,42,.24);
+}
+.modal-finalizar-ticket::backdrop { background:rgba(15,23,42,.48); backdrop-filter:blur(2px); }
+.modal-finalizar-contenido { margin:0; }
+.modal-finalizar-header {
+ display:flex; justify-content:space-between; align-items:flex-start; gap:16px;
+ padding:20px 22px; border-bottom:1px solid #e8edf2; background:#f8fbf8;
+}
+.modal-finalizar-eyebrow { color:#398d19; font-size:10px; font-weight:800; letter-spacing:.8px; }
+.modal-finalizar-header h3 { margin:4px 0; color:#18324a; font-size:19px; }
+.modal-finalizar-header p { margin:0; color:#64748b; font-size:12px; overflow-wrap:anywhere; }
+.modal-finalizar-cerrar { border:0; background:transparent; color:#64748b; font-size:25px; cursor:pointer; }
+.modal-finalizar-campos { display:flex; flex-direction:column; gap:7px; padding:20px 22px; }
+.modal-finalizar-campos label { color:#29445f; font-size:12px; font-weight:700; }
+.modal-finalizar-campos label span { color:#dc3545; }
+.modal-finalizar-campos input,.modal-finalizar-campos textarea {
+ width:100%; box-sizing:border-box; padding:10px 11px; border:1px solid #cbd7e2;
+ border-radius:7px; background:#fff; color:#18324a; font:13px inherit;
+}
+.modal-finalizar-campos textarea { resize:vertical; min-height:100px; }
+.modal-finalizar-campos input:focus,.modal-finalizar-campos textarea:focus {
+ outline:0; border-color:#398d19; box-shadow:0 0 0 3px rgba(57,141,25,.12);
+}
+.modal-finalizar-error { margin:4px 0 0; color:#b4232f; font-size:12px; }
+.modal-finalizar-footer {
+ display:flex; justify-content:flex-end; gap:8px; padding:14px 22px;
+ border-top:1px solid #e8edf2; background:#fbfcfd;
+}
+.modal-finalizar-cancelar,.modal-finalizar-confirmar {
+ min-height:35px; padding:0 13px; border-radius:7px; font-size:12px; font-weight:700; cursor:pointer;
+}
+.modal-finalizar-cancelar { border:1px solid #cbd5e1; background:#fff; color:#334155; }
+.modal-finalizar-confirmar { border:1px solid #398d19; background:#398d19; color:#fff; }
+.modal-finalizar-confirmar:disabled { opacity:.6; cursor:wait; }
+</style>
 
-{% block container_class %}contenedor-tickets{% endblock %}
+{% endblock %}
+
+{% block container_class %}contenedor-tickets
+<style>
+.ticket-actions-cell { white-space:nowrap; }
+.ticket-action-play {
+ display:inline-grid; place-items:center; width:32px; height:32px; margin-right:5px;
+ border:1px solid #b7dfc2; border-radius:50%; background:#e8f7ec; color:#198b3d;
+ font-size:15px; cursor:pointer; transition:transform .15s ease,background .15s ease;
+}
+.ticket-action-play:hover { background:#d4f0dc; transform:scale(1.06); }
+.ticket-action-play:disabled { opacity:.55; cursor:wait; }
+.ticket-action-finish {
+ display:inline-grid; place-items:center; width:34px; height:34px; padding:2px; margin-right:5px;
+ border:1px solid #b9d9c2; border-radius:7px; background:#edf8f0; color:#247344;
+ cursor:pointer; vertical-align:middle; transition:background .15s ease,transform .15s ease;
+}
+.ticket-action-finish:hover { background:#dff1e4; transform:scale(1.05); }
+.ticket-action-finish:disabled { opacity:.55; cursor:wait; transform:none; }
+.ticket-action-finish svg { display:block; width:29px; height:29px; }
+.finish-icon-square { fill:#e3f4e8; stroke:#258348; stroke-width:1.7; }
+.finish-icon-ticket { fill:#fff; stroke:#247344; stroke-width:1.5; stroke-linejoin:round; }
+.finish-icon-ticket-fold { fill:none; stroke:#247344; stroke-width:1.5; stroke-linejoin:round; }
+.finish-icon-check { fill:none; stroke:#159447; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.modal-finalizar-ticket {
+ width:min(480px,calc(100vw - 28px)); padding:0; border:1px solid #dce5ed;
+ border-radius:13px; background:#fff; color:#263445; box-shadow:0 20px 60px rgba(15,23,42,.24);
+}
+.modal-finalizar-ticket::backdrop { background:rgba(15,23,42,.48); backdrop-filter:blur(2px); }
+.modal-finalizar-contenido { margin:0; }
+.modal-finalizar-header {
+ display:flex; justify-content:space-between; align-items:flex-start; gap:16px;
+ padding:20px 22px; border-bottom:1px solid #e8edf2; background:#f8fbf8;
+}
+.modal-finalizar-eyebrow { color:#398d19; font-size:10px; font-weight:800; letter-spacing:.8px; }
+.modal-finalizar-header h3 { margin:4px 0; color:#18324a; font-size:19px; }
+.modal-finalizar-header p { margin:0; color:#64748b; font-size:12px; overflow-wrap:anywhere; }
+.modal-finalizar-cerrar { border:0; background:transparent; color:#64748b; font-size:25px; cursor:pointer; }
+.modal-finalizar-campos { display:flex; flex-direction:column; gap:7px; padding:20px 22px; }
+.modal-finalizar-campos label { color:#29445f; font-size:12px; font-weight:700; }
+.modal-finalizar-campos label span { color:#dc3545; }
+.modal-finalizar-campos input,.modal-finalizar-campos textarea {
+ width:100%; box-sizing:border-box; padding:10px 11px; border:1px solid #cbd7e2;
+ border-radius:7px; background:#fff; color:#18324a; font:13px inherit;
+}
+.modal-finalizar-campos textarea { resize:vertical; min-height:100px; }
+.modal-finalizar-campos input:focus,.modal-finalizar-campos textarea:focus {
+ outline:0; border-color:#398d19; box-shadow:0 0 0 3px rgba(57,141,25,.12);
+}
+.modal-finalizar-error { margin:4px 0 0; color:#b4232f; font-size:12px; }
+.modal-finalizar-footer {
+ display:flex; justify-content:flex-end; gap:8px; padding:14px 22px;
+ border-top:1px solid #e8edf2; background:#fbfcfd;
+}
+.modal-finalizar-cancelar,.modal-finalizar-confirmar {
+ min-height:35px; padding:0 13px; border-radius:7px; font-size:12px; font-weight:700; cursor:pointer;
+}
+.modal-finalizar-cancelar { border:1px solid #cbd5e1; background:#fff; color:#334155; }
+.modal-finalizar-confirmar { border:1px solid #398d19; background:#398d19; color:#fff; }
+.modal-finalizar-confirmar:disabled { opacity:.6; cursor:wait; }
+</style>
+
+{% endblock %}
 
 {% block content %}
 
@@ -220,7 +340,7 @@
                         <th scope="col">SLA restante</th>
                         <th scope="col">{{ encabezado_orden('Total HH', 'total_hh') }}</th>
                         {% if not current_user.EsAdministrador and not current_user.EsCliente %}
-                        <th scope="col">Acción</th>
+                        <th scope="col" align="center">Acciones</th>
                         {% endif %}
                     </tr>
                 </thead>
@@ -306,12 +426,33 @@
                         </td>
                         <td>{{ ticket.TotalHH }}</td>
                         {% if not current_user.EsAdministrador and not current_user.EsCliente %}
-                        <td>
-                            {% if ticket.UsuarioCreacion == current_user.IdUsuario and ticket.Estado in ('Abierto', 'En Progreso') %}
-                            <a class="ticket-edit-button"
-                               href="{{ url_for('tickets.editar_ticket', ticket_id=ticket.IdTicket) }}">
-                                Editar
-                            </a>
+                        <td class="ticket-actions-cell">
+                            {% if ticket.UsuarioCreacion == current_user.IdUsuario %}
+                                {% if ticket.Estado == 'Abierto' %}
+                                <button type="button" class="ticket-action-play js-iniciar-ticket"
+                                        data-ticket-id="{{ ticket.IdTicket }}"
+                                        data-url="{{ url_for('tickets.actualizar_estado_ticket', ticket_id=ticket.IdTicket) }}"
+                                        title="Iniciar tarea #{{ ticket.IdTicket }}"
+                                        aria-label="Iniciar tarea #{{ ticket.IdTicket }}">▶</button>
+                                {% elif ticket.Estado == 'En Progreso' %}
+                                <button type="button" class="ticket-action-finish js-finalizar-ticket"
+                                        data-ticket-id="{{ ticket.IdTicket }}"
+                                        data-ticket-title="{{ ticket.Titulo|e }}"
+                                        data-url="{{ url_for('tickets.actualizar_estado_ticket', ticket_id=ticket.IdTicket) }}"
+                                        title="Marcar como finalizada la tarea #{{ ticket.IdTicket }}"
+                                        aria-label="Finalizar tarea #{{ ticket.IdTicket }}">
+                                    <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+                                        <rect class="finish-icon-square" x="2.5" y="2.5" width="27" height="27" rx="5" />
+                                        <path class="finish-icon-ticket" d="M10 8.5h9l4 4v11H10z" />
+                                        <path class="finish-icon-ticket-fold" d="M19 8.5v4h4" />
+                                        <path class="finish-icon-check" d="m12.5 18 2.4 2.4 5-5.2" />
+                                    </svg>
+                                </button>
+                                {% endif %}
+                                {% if ticket.Estado in ('Abierto', 'En Progreso') %}
+                                <a class="ticket-edit-button"
+                                   href="{{ url_for('tickets.editar_ticket', ticket_id=ticket.IdTicket) }}">Editar</a>
+                                {% endif %}
                             {% else %}
                             <span class="ticket-no-action">—</span>
                             {% endif %}
@@ -370,6 +511,33 @@
 
 
 </div>
+
+<dialog id="modalFinalizarTicket" class="modal-finalizar-ticket">
+    <form id="formFinalizarTicket" class="modal-finalizar-contenido">
+        <div class="modal-finalizar-header">
+            <div>
+                <span class="modal-finalizar-eyebrow">CIERRE DE TAREA</span>
+                <h3>Finalizar tarea</h3>
+                <p id="finalizarTicketTitulo"></p>
+            </div>
+            <button type="button" id="cerrarModalFinalizar" class="modal-finalizar-cerrar" aria-label="Cerrar">×</button>
+        </div>
+        <div class="modal-finalizar-campos">
+            <label for="finalizarTotalHH">Total HH <span>*</span></label>
+            <input id="finalizarTotalHH" name="total_hh" type="number" min="0"
+                   max="99999999.99" step="0.5" required placeholder="Ej. 2.5">
+            <label for="finalizarResolucion">Resolución de cierre <span>*</span></label>
+            <textarea id="finalizarResolucion" name="observacion_cierre" rows="4"
+                      maxlength="2000" required
+                      placeholder="Describe el trabajo realizado y la resolución de la tarea..."></textarea>
+            <p id="finalizarTicketError" class="modal-finalizar-error" role="alert" hidden></p>
+        </div>
+        <div class="modal-finalizar-footer">
+            <button type="button" id="cancelarModalFinalizar" class="modal-finalizar-cancelar">Cancelar</button>
+            <button type="submit" id="confirmarFinalizarTicket" class="modal-finalizar-confirmar">✓ Confirmar cierre</button>
+        </div>
+    </form>
+</dialog>
 
 <dialog id="modalHistorialTicket" class="modal-historial-ticket">
     <div class="modal-historial-header">
@@ -449,6 +617,92 @@
 <script src="{{ url_for('static', filename='js/ticket_user_filter.js') }}"></script>
 {# Inicia la actualización en vivo de los contadores SLA del listado. #}
 <script src="{{ url_for('static', filename='js/sla_contador.js') }}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const modal = document.getElementById("modalFinalizarTicket");
+    const form = document.getElementById("formFinalizarTicket");
+    const titulo = document.getElementById("finalizarTicketTitulo");
+    const campoHH = document.getElementById("finalizarTotalHH");
+    const campoResolucion = document.getElementById("finalizarResolucion");
+    const error = document.getElementById("finalizarTicketError");
+    const botonConfirmar = document.getElementById("confirmarFinalizarTicket");
+    let ticketSeleccionado = null;
+
+    function cerrarModal() {
+        if (modal.open) modal.close();
+        form.reset();
+        error.hidden = true;
+        ticketSeleccionado = null;
+    }
+
+    document.querySelectorAll(".js-iniciar-ticket").forEach(function (boton) {
+        boton.addEventListener("click", async function () {
+            if (boton.disabled) return;
+            boton.disabled = true;
+            try {
+                const respuesta = await fetch(boton.dataset.url, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({estado: "En Progreso"})
+                });
+                const datos = await respuesta.json();
+                if (!respuesta.ok || !datos.success) throw new Error(datos.mensaje || "No se pudo iniciar la tarea.");
+                window.location.reload();
+            } catch (e) {
+                window.alert(e.message || "Ocurrió un error al iniciar la tarea.");
+                boton.disabled = false;
+            }
+        });
+    });
+
+    document.querySelectorAll(".js-finalizar-ticket").forEach(function (boton) {
+        boton.addEventListener("click", function () {
+            ticketSeleccionado = {url: boton.dataset.url, id: boton.dataset.ticketId};
+            titulo.textContent = boton.dataset.ticketTitle || ("Tarea #" + ticketSeleccionado.id);
+            error.hidden = true;
+            form.reset();
+            modal.showModal();
+            campoHH.focus();
+        });
+    });
+
+    document.getElementById("cerrarModalFinalizar").addEventListener("click", cerrarModal);
+    document.getElementById("cancelarModalFinalizar").addEventListener("click", cerrarModal);
+    modal.addEventListener("click", function (event) {
+        if (event.target === modal) cerrarModal();
+    });
+
+    form.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        error.hidden = true;
+        if (!form.reportValidity() || !ticketSeleccionado) return;
+        botonConfirmar.disabled = true;
+        botonConfirmar.textContent = "Guardando...";
+        try {
+            const respuesta = await fetch(ticketSeleccionado.url, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({
+                    estado: "Cerrado",
+                    total_hh: campoHH.value,
+                    observacion_cierre: campoResolucion.value.trim()
+                })
+            });
+            const datos = await respuesta.json();
+            if (!respuesta.ok || !datos.success) throw new Error(datos.mensaje || "No se pudo finalizar la tarea.");
+            modal.close();
+            window.location.reload();
+        } catch (e) {
+            error.textContent = e.message || "Ocurrió un error al finalizar la tarea.";
+            error.hidden = false;
+        } finally {
+            botonConfirmar.disabled = false;
+            botonConfirmar.textContent = "✓ Confirmar cierre";
+        }
+    });
+});
+</script>
+
 <script src="{{ url_for('static', filename='js/ticket_historial.js') }}"></script>
 
 
@@ -1118,6 +1372,66 @@ html body dialog#modalHistorialTicket.modal-historial-ticket
     background: #f1f3f5 !important;
 }
 
+</style>
+
+
+<style>
+.ticket-actions-cell { white-space:nowrap; }
+.ticket-action-play {
+ display:inline-grid; place-items:center; width:32px; height:32px; margin-right:5px;
+ border:1px solid #b7dfc2; border-radius:50%; background:#e8f7ec; color:#198b3d;
+ font-size:15px; cursor:pointer; transition:transform .15s ease,background .15s ease;
+}
+.ticket-action-play:hover { background:#d4f0dc; transform:scale(1.06); }
+.ticket-action-play:disabled { opacity:.55; cursor:wait; }
+.ticket-action-finish {
+ display:inline-grid; place-items:center; width:34px; height:34px; padding:2px; margin-right:5px;
+ border:1px solid #b9d9c2; border-radius:7px; background:#edf8f0; color:#247344;
+ cursor:pointer; vertical-align:middle; transition:background .15s ease,transform .15s ease;
+}
+.ticket-action-finish:hover { background:#dff1e4; transform:scale(1.05); }
+.ticket-action-finish:disabled { opacity:.55; cursor:wait; transform:none; }
+.ticket-action-finish svg { display:block; width:29px; height:29px; }
+.finish-icon-square { fill:#e3f4e8; stroke:#258348; stroke-width:1.7; }
+.finish-icon-ticket { fill:#fff; stroke:#247344; stroke-width:1.5; stroke-linejoin:round; }
+.finish-icon-ticket-fold { fill:none; stroke:#247344; stroke-width:1.5; stroke-linejoin:round; }
+.finish-icon-check { fill:none; stroke:#159447; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.modal-finalizar-ticket {
+ width:min(480px,calc(100vw - 28px)); padding:0; border:1px solid #dce5ed;
+ border-radius:13px; background:#fff; color:#263445; box-shadow:0 20px 60px rgba(15,23,42,.24);
+}
+.modal-finalizar-ticket::backdrop { background:rgba(15,23,42,.48); backdrop-filter:blur(2px); }
+.modal-finalizar-contenido { margin:0; }
+.modal-finalizar-header {
+ display:flex; justify-content:space-between; align-items:flex-start; gap:16px;
+ padding:20px 22px; border-bottom:1px solid #e8edf2; background:#f8fbf8;
+}
+.modal-finalizar-eyebrow { color:#398d19; font-size:10px; font-weight:800; letter-spacing:.8px; }
+.modal-finalizar-header h3 { margin:4px 0; color:#18324a; font-size:19px; }
+.modal-finalizar-header p { margin:0; color:#64748b; font-size:12px; overflow-wrap:anywhere; }
+.modal-finalizar-cerrar { border:0; background:transparent; color:#64748b; font-size:25px; cursor:pointer; }
+.modal-finalizar-campos { display:flex; flex-direction:column; gap:7px; padding:20px 22px; }
+.modal-finalizar-campos label { color:#29445f; font-size:12px; font-weight:700; }
+.modal-finalizar-campos label span { color:#dc3545; }
+.modal-finalizar-campos input,.modal-finalizar-campos textarea {
+ width:100%; box-sizing:border-box; padding:10px 11px; border:1px solid #cbd7e2;
+ border-radius:7px; background:#fff; color:#18324a; font:13px inherit;
+}
+.modal-finalizar-campos textarea { resize:vertical; min-height:100px; }
+.modal-finalizar-campos input:focus,.modal-finalizar-campos textarea:focus {
+ outline:0; border-color:#398d19; box-shadow:0 0 0 3px rgba(57,141,25,.12);
+}
+.modal-finalizar-error { margin:4px 0 0; color:#b4232f; font-size:12px; }
+.modal-finalizar-footer {
+ display:flex; justify-content:flex-end; gap:8px; padding:14px 22px;
+ border-top:1px solid #e8edf2; background:#fbfcfd;
+}
+.modal-finalizar-cancelar,.modal-finalizar-confirmar {
+ min-height:35px; padding:0 13px; border-radius:7px; font-size:12px; font-weight:700; cursor:pointer;
+}
+.modal-finalizar-cancelar { border:1px solid #cbd5e1; background:#fff; color:#334155; }
+.modal-finalizar-confirmar { border:1px solid #398d19; background:#398d19; color:#fff; }
+.modal-finalizar-confirmar:disabled { opacity:.6; cursor:wait; }
 </style>
 
 {% endblock %}
