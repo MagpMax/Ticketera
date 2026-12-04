@@ -438,8 +438,12 @@ def nuevo_ticket():
 
     hoy = datetime.now()
 
+    contexto_listado = _contexto_listado_embebido(
+        "tickets.nuevo_ticket"
+    )
     return render_template(
         "tickets/nuevo_ticket.html",
+        **contexto_listado,
         fecha=hoy,
         fecha_actual=hoy.strftime("%Y-%m-%d"),
         valores={"estado": "Abierto"},
@@ -652,8 +656,13 @@ def editar_ticket(ticket_id):
         "tipo_sla": ticket.sla_config.TipoSla if ticket.sla_config else ""
     }
 
+    contexto_listado = _contexto_listado_embebido(
+        "tickets.editar_ticket",
+        {"ticket_id": ticket_id}
+    )
     return render_template(
         "tickets/nuevo_ticket.html",
+        **contexto_listado,
         fecha=ticket.FechaApertura,
         fecha_actual=datetime.now().strftime("%Y-%m-%d"),
         valores=valores,
@@ -1119,6 +1128,98 @@ def _consulta_tickets_filtrada(incluir_estado=True):
     return consulta, errores, valores_filtro, empresas, usuarios
 
 
+def _contexto_listado_embebido(endpoint, view_args=None):
+    """
+    Prepara el listado que acompaña al formulario de nuevo/editar ticket.
+    Reutiliza la misma consulta, filtros, permisos, orden y cálculo SLA
+    que la vista independiente de Listar Tickets.
+    """
+    consulta, errores_lista, valores_filtro, empresas, usuarios = (
+        _consulta_tickets_filtrada()
+    )
+    paginacion = None
+    if not errores_lista:
+        pagina = max(request.args.get("page", 1, type=int) or 1, 1)
+        consulta = consulta.options(joinedload(Ticket.sla_config))
+        consulta, orden_actual, direccion_actual = _aplicar_orden_tickets(
+            consulta,
+            request.args.get("sort", "").strip(),
+            request.args.get("direction", "").strip()
+        )
+        paginacion = consulta.paginate(
+            page=pagina,
+            per_page=TICKETS_POR_PAGINA,
+            error_out=False
+        )
+        if pagina > (paginacion.pages or 1):
+            paginacion = consulta.paginate(
+                page=paginacion.pages or 1,
+                per_page=TICKETS_POR_PAGINA,
+                error_out=False
+            )
+    else:
+        orden_actual = "id"
+        direccion_actual = "desc"
+
+    filtros_enlace = {
+        campo: valor for campo, valor in valores_filtro.items() if valor
+    }
+    filtros_enlace["sort"] = orden_actual
+    filtros_enlace["direction"] = direccion_actual
+    filtros_sin_orden = {
+        campo: valor for campo, valor in filtros_enlace.items()
+        if campo not in ("sort", "direction")
+    }
+    filtros_gestion = {
+        campo: valor for campo, valor in filtros_enlace.items()
+        if campo != "estado"
+    }
+    exportar_csv_url = url_for(
+        "tickets.exportar_tickets", formato="csv", **filtros_enlace
+    )
+    exportar_excel_url = url_for(
+        "tickets.exportar_tickets", formato="xlsx", **filtros_enlace
+    )
+
+    ahora_sla = datetime.now()
+    datos_sla_por_ticket = {}
+    tickets_lista = paginacion.items if paginacion else []
+    for ticket_lista in tickets_lista:
+        sla = ticket_lista.sla_config
+        datos_sla_por_ticket[ticket_lista.IdTicket] = {
+            "segundos_restantes": (
+                _segundos_restantes_sla(ticket_lista, ahora_sla)
+                if ticket_lista.Estado == "En Progreso" else None
+            ),
+            "sla_en_horario": (
+                esta_en_horario_sla(ahora_sla, sla)
+                if sla is not None else False
+            )
+        }
+
+    return {
+        "tickets": tickets_lista,
+        "paginacion": paginacion,
+        "errores_listado": errores_lista,
+        "valores_filtro": valores_filtro,
+        "filtros_enlace": filtros_enlace,
+        "filtros_sin_orden": filtros_sin_orden,
+        "filtros_gestion": filtros_gestion,
+        "orden_actual": orden_actual,
+        "direccion_actual": direccion_actual,
+        "exportar_csv_url": exportar_csv_url,
+        "exportar_excel_url": exportar_excel_url,
+        "empresas": empresas,
+        "usuarios": usuarios,
+        "estados": ESTADOS_VALIDOS,
+        "server_now_epoch_ms": int(ahora_sla.timestamp() * 1000),
+        "server_now_local": ahora_sla.isoformat(timespec="milliseconds"),
+        "datos_sla_por_ticket": datos_sla_por_ticket,
+        "listado_endpoint": endpoint,
+        "listado_view_args": view_args or {}
+    }
+
+
 def _valor_exportacion_segura(valor):
     if isinstance(valor, str) and valor.lstrip(" \t\r\n").startswith(
         ("=", "+", "-", "@")
@@ -1308,8 +1409,13 @@ def guardar_ticket(ticket_id=None):
         errores.append("La observación es obligatoria para reabrir el ticket.")
 
     if errores:
+        contexto_listado = _contexto_listado_embebido(
+            "tickets.editar_ticket" if ticket_id is not None else "tickets.nuevo_ticket",
+            {"ticket_id": ticket_id} if ticket_id is not None else {}
+        )
         return render_template(
             "tickets/nuevo_ticket.html",
+            **contexto_listado,
             fecha=datetime.now(),
             fecha_actual=datetime.now().strftime("%Y-%m-%d"),
             valores=valores,

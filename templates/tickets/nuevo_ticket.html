@@ -1,36 +1,56 @@
-
 {% extends 'base.html' %}
-{% block title %}
-{{ 'Editar Ticket' if modo_edicion else 'Nuevo Ticket' }} | Registro de Actividades
-{% endblock %}
+
+{% block title %}Tickets registrados | Sistema de Tickets{% endblock %}
+
+{% block container_class %}contenedor-tickets{% endblock %}
+
 {% block content %}
 
-<div class="ticket-page">
-    <!-- ENCABEZADO -->
-    <div class="ticket-page-header">
+{% macro encabezado_orden(titulo, clave) %}
+<a class="ticket-sort-link{% if orden_actual == clave %} is-active{% endif %}"
+   href="{{ url_for(listado_endpoint, ticket_id=ticket.IdTicket if modo_edicion else None, sort=clave, direction="asc" if orden_actual != clave or direccion_actual == "desc" else "desc") }}">
+    <span>{{ titulo }}</span>
+    {% if orden_actual == clave %}
+    <span class="ticket-sort-indicator" aria-label="Orden {{ direccion_actual }}">{{ '▲' if direccion_actual == 'asc' else '▼' }}</span>
+    {% else %}
+    <span class="ticket-sort-indicator ticket-sort-neutral" aria-hidden="true">⇅</span>
+    {% endif %}
+</a>
+{% endmacro %}
+
+<div class="tickets-page">
+
+    <header class="tickets-header">
         <div>
-            <span class="ticket-eyebrow">
-                REGISTRO DE ACTIVIDADES
-            </span>
-
+            <span class="ticket-eyebrow">GESTIÓN Y SEGUIMIENTO</span>
             <h2>{{ 'Editar Ticket' if modo_edicion else 'Nuevo Ticket' }}</h2>
-
-            <p>
-                {{ 'Modifica la información del ticket seleccionado.'
-                   if modo_edicion
-                   else 'Ingresa los datos necesarios para registrar un nuevo ticket.' }}
-            </p>
+            <p>{{ 'Modifica la información del ticket seleccionado.' if modo_edicion else 'Registra un ticket y consulta los tickets existentes en una misma vista.' }}</p>
         </div>
-
-        {% if not current_user.EsAdministrador and not current_user.EsCliente and not modo_edicion %}
-        <a href="{{ url_for('tickets.carga_masiva') }}"
-           class="ticket-secondary-action">
-            <span>▤</span>
-            Ingreso masivo de tickets
-            <span class="action-arrow">→</span>
-        </a>
+    </header>
+<br>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="tickets-errors {{ 'bulk-notification' if category == 'carga-masiva' else 'flash-notification' }}" role="status">
+            <p>{{ message }}</p>
+            {% if category == 'carga-masiva' %}
+            <button type="button" class="notification-dismiss">Limpiar</button>
+            {% endif %}
+        </div>
+        {% endfor %}
         {% endif %}
+    {% endwith %}
+
+    {% if errores_listado %}
+    <div class="tickets-errors" role="alert">
+        <strong>No se pudo completar la consulta:</strong>
+        <ul>
+            {% for error in errores_listado %}
+            <li>{{ error }}</li>
+            {% endfor %}
+        </ul>
     </div>
+    {% endif %}
 
     <!-- ERRORES DE VALIDACIÓN -->
     {% if errores %}
@@ -47,7 +67,9 @@
     </div>
     {% endif %}
 
-    <!-- FORMULARIO -->
+
+    <!-- FORMULARIO Y LISTADO EN DOS COLUMNAS -->
+    <div class="tickets-layout tickets-layout-nuevo">
     <section class="ticket-form-card">
         <div class="ticket-form-heading">
             <div class="ticket-form-icon">▤</div>
@@ -55,6 +77,11 @@
                 <h3>Información del ticket</h3>
                 <p>Completa los campos del formulario</p>
             </div>
+                 <div class="ticket-field" align="right">
+                    <label>SLA aplicable</label>
+                    <output id="sla_resuelto" aria-live="polite">{{ sla_mensaje|default('Selecciona un tipo de ticket para resolver el SLA.') }}</output>
+
+                </div>
         </div>
 
         <form
@@ -155,11 +182,7 @@
                     </select>
                 </div>
 
-                <div class="ticket-field">
-                    <label>SLA aplicable</label>
-                    <output id="sla_resuelto" aria-live="polite">{{ sla_mensaje|default('Selecciona un tipo de ticket para resolver el SLA.') }}</output>
 
-                </div>
 
                 <!-- FILA 3: TÍTULO -->
                 <div class="ticket-field full-width">
@@ -244,9 +267,819 @@
             </div>
         </form>
     </section>
+
+
+    <section class="tickets-results-card">
+        <div class="tickets-results-heading">
+            <div>
+                <h3>Resultados</h3>
+
+            </div>
+            {% if paginacion %}
+            <span class="tickets-count" aria-label="{{ paginacion.total }} tickets">
+                <strong>{{ paginacion.total }}</strong>
+                <span>tickets</span>
+            </span>
+            {% endif %}
+        </div>
+
+        {% if (current_user.EsAdministrador or current_user.EsCliente) and not errores_listado %}
+        <div class="tickets-export-actions" aria-label="Exportar resultados">
+
+              {% if not current_user.EsCliente %}
+                <a class="export-csv"  href="{{ url_for('tickets.gestion_tickets') }}">Kanban </a>
+              {% endif %}
+            <a class="export-excel" href="{{ exportar_excel_url }}" title="Exportar a Excel">Excel</a>
+            <a class="export-csv" href="{{ exportar_csv_url }}" title="Exportar a CSV">CSV</a>
+        </div>
+        {% endif %}
+
+        {% if tickets %}
+        <div class="tickets-table-wrapper">
+            <table class="tickets-data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">{{ encabezado_orden('N.º', 'id') }}</th>
+                        {% if current_user.EsAdministrador or current_user.EsCliente %}
+                        <th scope="col">{{ encabezado_orden('Usuario', 'usuario') }}</th>
+                        {% endif %}
+                        {% if current_user.EsAdministrador %}
+                        <th scope="col">{{ encabezado_orden('Empresa', 'empresa') }}</th>
+                        {% endif %}
+                        <th scope="col">{{ encabezado_orden('Título', 'titulo') }}    </th>
+
+
+
+                    
+                        <th scope="col">{{ encabezado_orden('Descripción', 'descripcion') }}</th>
+                        <th scope="col">{{ encabezado_orden('Tipo', 'tipo') }}</th>
+                        <th scope="col">{{ encabezado_orden('Apertura', 'apertura') }}</th>
+                        <th scope="col">{{ encabezado_orden('Cierre', 'cierre') }}</th>
+                        <th scope="col">{{ encabezado_orden('Estado', 'estado') }}</th>
+                        <th scope="col">Historial</th>
+
+                        {# Columna con el tiempo restante del SLA y su estado de semáforo. #}
+                        <th scope="col">SLA restante</th>
+                        <th scope="col">{{ encabezado_orden('Total HH', 'total_hh') }}</th>
+                        {% if not current_user.EsAdministrador and not current_user.EsCliente %}
+                        <th scope="col">Acción</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ticket in tickets %}
+                    <tr>
+                        <td class="ticket-number">#{{ ticket.IdTicket }}</td>
+                        {% if current_user.EsAdministrador or current_user.EsCliente %}
+                        <td>{{ ticket.usuario_creacion.Usuario if ticket.usuario_creacion else 'Sin usuario' }}</td>
+                        {% endif %}
+                        {% if current_user.EsAdministrador %}
+                        <td>{{ ticket.usuario_creacion.empresa.NombreEmpresa if ticket.usuario_creacion and ticket.usuario_creacion.empresa else 'Sin empresa' }}</td>
+                        {% endif %}
+                        <td class="ticket-title-cell">
+                            <strong>{{ ticket.Titulo }}</strong>
+
+
+                        </td>
+                        <td class="ticket-description-cell">
+                            {{ ticket.Descripcion or 'Sin descripción' }}
+                        </td>
+                        <td>{{ ticket.tipo_ticket.NombreTipo if ticket.tipo_ticket else 'Sin tipo' }}</td>
+                        <td class="ticket-date-cell">
+                            {{ ticket.FechaApertura.strftime('%d/%m/%Y') if ticket.FechaApertura else 'Sin fecha' }}
+                        </td>
+                        <td class="ticket-date-cell">
+                            {{ ticket.FechaCierre.strftime('%d/%m/%Y') if ticket.FechaCierre else 'Sin fecha' }}
+                        </td>
+                        <td>
+                            {% if ticket.Estado == 'Abierto' %}
+                            <span class="ticket-status status-open"><span class="status-dot"></span>{{ ticket.Estado }}</span>
+                            {% elif ticket.Estado == 'En Progreso' %}
+                            <span class="ticket-status status-progress"><span class="status-dot"></span>{{ ticket.Estado }}</span>
+                            {% elif ticket.Estado == 'Cerrado' %}
+                            <span class="ticket-status status-closed"><span class="status-dot"></span>{{ ticket.Estado }}</span>
+                            {% else %}
+                            <span class="ticket-status status-default"><span class="status-dot"></span>{{ ticket.Estado }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            
+                              <button
+                                type="button"
+                                class="ticket-history-button"
+                                data-ticket-id="{{ ticket.IdTicket }}"
+                                data-url="{{ url_for('tickets.historial_ticket', ticket_id=ticket.IdTicket) }}"
+                                title="Ver historial del ticket #{{ ticket.IdTicket }}">
+                                <i class="fas fa-history"></i>
+                                Historial
+                            </button>
+                        </td>
+                        <td>
+                            {# Pasa al contador el plazo efectivo, estado, horario, umbrales y hora local del servidor. #}
+                            {% set sla_config = ticket.sla_config %}
+                            {% set sla_datos = datos_sla_por_ticket[ticket.IdTicket] %}
+                            <span class="sla-countdown sla-neutral"
+                              data-estado="{{ ticket.Estado }}"
+                              data-tiene-sla="{{ 'true' if sla_config else 'false' }}"
+                              data-fecha-en-progreso="{{ (ticket.FechaEnProgreso.timestamp() * 1000)|int if ticket.FechaEnProgreso else '' }}"
+                              data-minutos-sla="{{ sla_config.TiempoRespuestaMinutos if sla_config else '' }}"
+                              data-segundos-restantes="{{ sla_datos.segundos_restantes if sla_datos.segundos_restantes is not none else '' }}"
+                              data-sla-en-horario="{{ 'true' if sla_datos.sla_en_horario else 'false' }}"
+                              data-es24x7="{{ 'true' if sla_config and sla_config.Es24x7 else 'false' }}"
+                              data-lunes-jueves-activo="{{ 'true' if sla_config and sla_config.LunesJuevesActivo else 'false' }}"
+                              data-lunes-jueves-hora-inicio="{{ sla_config.LunesJuevesHoraInicio if sla_config else '09:00' }}"
+                              data-lunes-jueves-hora-fin="{{ sla_config.LunesJuevesHoraFin if sla_config else '18:00' }}"
+                              data-viernes-activo="{{ 'true' if sla_config and sla_config.ViernesActivo else 'false' }}"
+                              data-viernes-hora-inicio="{{ sla_config.ViernesHoraInicio if sla_config else '09:00' }}"
+                              data-viernes-hora-fin="{{ sla_config.ViernesHoraFin if sla_config else '18:00' }}"
+                              data-pct-verde="{{ sla_config.PorcentajeVerde if sla_config else 70 }}"
+                              data-pct-amarillo="{{ sla_config.PorcentajeAmarillo if sla_config else 30 }}"
+                              data-server-now="{{ server_now_epoch_ms }}"
+                              data-server-now-local="{{ server_now_local }}">
+                            {% if not sla_config %}Sin SLA
+                            {% elif ticket.Estado == 'Abierto' %}Sin iniciar
+                            {% elif ticket.Estado == 'Cerrado' %}Finalizado
+                            {% elif ticket.Estado == 'En Progreso' and not ticket.FechaEnProgreso %}Sin fecha de inicio
+                            {% elif ticket.Estado == 'En Progreso' and not sla_config.TiempoRespuestaMinutos %}SLA sin duración
+                            {% elif ticket.Estado == 'En Progreso' %}Calculando…
+                            {% else %}{{ ticket.Estado }}{% endif %}
+                            </span>
+                        </td>
+                        <td>{{ ticket.TotalHH }}</td>
+                        {% if not current_user.EsAdministrador and not current_user.EsCliente %}
+                        <td>
+                            {% if ticket.UsuarioCreacion == current_user.IdUsuario and ticket.Estado in ('Abierto', 'En Progreso') %}
+                            <a class="ticket-edit-button"
+                               href="{{ url_for('tickets.editar_ticket', ticket_id=ticket.IdTicket) }}">
+                                Editar
+                            </a>
+                            {% else %}
+                            <span class="ticket-no-action">—</span>
+                            {% endif %}
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="tickets-empty">
+            <div class="tickets-empty-icon">▤</div>
+            <h3>No hay tickets para mostrar</h3>
+            <p>Prueba con otros filtros o registra un nuevo ticket.</p>
+            {% if not current_user.EsAdministrador and not current_user.EsCliente %}
+            <a class="tickets-action-secondary"
+               href="{{ url_for('tickets.nuevo_ticket') }}">
+                Crear ticket
+            </a>
+            {% endif %}
+        </div>
+        {% endif %}
+    {% if paginacion and paginacion.total %}
+    <nav class="tickets-pagination" aria-label="Paginación de tickets">
+        <div class="pagination-summary">
+            Página {{ paginacion.page }} de {{ paginacion.pages }}
+            <span>·</span>
+            {{ paginacion.total }} tickets
+        </div>
+        <div class="pagination-links">
+            {% if paginacion.has_prev %}
+            <a href="{{ url_for(listado_endpoint, ticket_id=ticket.IdTicket if modo_edicion else None, page=paginacion.prev_num, sort=orden_actual, direction=direccion_actual) }}">Anterior</a>
+            {% endif %}
+            {% for numero in paginacion.iter_pages(left_edge=1, left_current=2, right_current=2, right_edge=1) %}
+                {% if numero %}
+                    {% if numero == paginacion.page %}
+                    <span class="pagination-current" aria-current="page">{{ numero }}</span>
+                    {% else %}
+                    <a href="{{ url_for(listado_endpoint, ticket_id=ticket.IdTicket if modo_edicion else None, page=numero, sort=orden_actual, direction=direccion_actual) }}">{{ numero }}</a>
+                    {% endif %}
+                {% else %}
+                <span class="pagination-separator">...</span>
+                {% endif %}
+            {% endfor %}
+            {% if paginacion.has_next %}
+            <a href="{{ url_for(listado_endpoint, ticket_id=ticket.IdTicket if modo_edicion else None, page=paginacion.next_num, sort=orden_actual, direction=direccion_actual) }}">Siguiente</a>
+            {% endif %}
+        </div>
+    </nav>
+    {% endif %}
+
+    </section>
+
+    </div><!-- /.tickets-layout -->
+
+
 </div>
 
+<dialog id="modalHistorialTicket" class="modal-historial-ticket">
+    <div class="modal-historial-header">
+        <h3 id="modalHistorialTitulo">Historial del ticket</h3>
 
+        <button type="button" id="cerrarHistorialTicket">
+            Cerrar
+        </button>
+    </div>
+
+    <div id="historialEstado" class="historial-estado">
+        Cargando historial…
+    </div>
+
+    <div id="historialTablaWrapper" hidden>
+        <table class="tabla-historial">
+            <thead>
+                <tr>
+                    <th>Estado anterior</th>
+                    <th>Estado nuevo</th>
+                    <th>Fecha</th>
+                    <th>Usuario</th>
+                    <th>Observación</th>
+                </tr>
+            </thead>
+            <tbody id="historialMovimientos"></tbody>
+        </table>
+    </div>
+</dialog>
+<script>
+(function () {
+    const claveScroll = "tickets-sort-scroll";
+
+    document.querySelectorAll(".ticket-sort-link").forEach(function (enlace) {
+        enlace.addEventListener("click", function () {
+            sessionStorage.setItem(claveScroll, JSON.stringify({
+                x: window.scrollX,
+                y: window.scrollY
+            }));
+        });
+    });
+
+    const restaurarScroll = function () {
+        const posicionGuardada = sessionStorage.getItem(claveScroll);
+        if (!posicionGuardada) {
+            return;
+        }
+
+        sessionStorage.removeItem(claveScroll);
+        let posicion;
+        try {
+            posicion = JSON.parse(posicionGuardada);
+        } catch (error) {
+            return;
+        }
+
+        window.requestAnimationFrame(function () {
+            window.scrollTo({
+                left: posicion.x || 0,
+                top: posicion.y || 0,
+                behavior: "auto"
+            });
+        });
+    };
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", restaurarScroll);
+    } else {
+        restaurarScroll();
+    }
+
+    window.addEventListener("pageshow", function () {
+        restaurarScroll();
+    });
+})();
+</script>
+<script src="{{ url_for('static', filename='js/ticket_user_filter.js') }}"></script>
+{# Inicia la actualización en vivo de los contadores SLA del listado. #}
+<script src="{{ url_for('static', filename='js/sla_contador.js') }}"></script>
+<script src="{{ url_for('static', filename='js/ticket_historial.js') }}"></script>
+
+
+<style>
+/* Vista compacta: aprovechar el alto disponible y mostrar los 10 tickets
+   más la paginación en una pantalla de escritorio estándar. */
+.container.contenedor-tickets {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+.contenedor-tickets .tickets-page {
+    margin: 0 !important;
+    padding: 2px 0 6px !important;
+}
+
+.contenedor-tickets .tickets-header {
+    margin: 0 0 7px !important;
+}
+
+.contenedor-tickets .tickets-header h2 {
+    margin: 1px 0 2px !important;
+    font-size: 24px !important;
+    line-height: 1.15 !important;
+}
+
+.contenedor-tickets .tickets-header p {
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+}
+
+.contenedor-tickets .tickets-layout {
+    gap: 10px !important;
+}
+
+.contenedor-tickets .tickets-filter-card {
+    padding: 11px !important;
+}
+
+.contenedor-tickets .tickets-section-heading {
+    gap: 7px !important;
+    margin-bottom: 9px !important;
+}
+
+.contenedor-tickets .tickets-section-icon {
+    flex-basis: 29px !important;
+    width: 29px !important;
+    height: 29px !important;
+}
+
+.contenedor-tickets .tickets-filter-grid {
+    gap: 7px !important;
+}
+
+.contenedor-tickets .tickets-field {
+    gap: 3px !important;
+}
+
+.contenedor-tickets .tickets-field input,
+.contenedor-tickets .tickets-field select {
+    height: 31px !important;
+    font-size: 10px !important;
+}
+
+.contenedor-tickets .tickets-filter-actions {
+    margin-top: 9px !important;
+    padding-top: 8px !important;
+}
+
+.contenedor-tickets .tickets-filter-actions > div {
+    gap: 5px !important;
+}
+
+.contenedor-tickets .tickets-clear-button,
+.contenedor-tickets .tickets-search-button {
+    min-height: 29px !important;
+    padding: 5px 8px !important;
+}
+
+.contenedor-tickets .tickets-results-card {
+    padding-top: 9px !important;
+}
+
+.contenedor-tickets .tickets-results-heading {
+    padding: 0 14px 7px !important;
+}
+
+.contenedor-tickets .tickets-results-heading h3 {
+    font-size: 17px !important;
+}
+
+.contenedor-tickets .tickets-count {
+    padding: 4px 12px !important;
+}
+
+.contenedor-tickets .tickets-count strong {
+    font-size: 26px !important;
+}
+
+.contenedor-tickets .tickets-export-actions {
+    padding: 0 14px 7px !important;
+}
+
+.contenedor-tickets .tickets-export-actions a {
+    min-height: 29px !important;
+    padding: 5px 11px !important;
+}
+
+.contenedor-tickets .tickets-data-table th {
+    height: 34px !important;
+    padding: 6px 8px !important;
+}
+
+.contenedor-tickets .tickets-data-table td {
+    padding: 6px 8px !important;
+    line-height: 1.2 !important;
+}
+
+.contenedor-tickets .tickets-pagination {
+    padding: 7px 14px !important;
+}
+
+.contenedor-tickets .pagination-links a,
+.contenedor-tickets .pagination-links span {
+    min-height: 26px !important;
+    min-width: 26px !important;
+    padding: 3px 7px !important;
+}
+
+/* En pantallas pequeñas se mantiene el desplazamiento natural. */
+@media (max-width: 900px) {
+    .contenedor-tickets .tickets-page {
+        padding: 8px 0 12px !important;
+    }
+}
+
+
+/* =========================================
+   MODAL HISTORIAL DE TICKETS
+   Estilo blanco - TicketerAbenis
+========================================= */
+
+.modal-historial-ticket {
+    width: min(1000px, 92vw);
+    max-width: 1000px;
+    max-height: 85vh;
+    padding: 0;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #263445;
+    box-shadow: 0 18px 55px rgba(15, 23, 42, 0.20);
+    overflow: hidden;
+}
+
+.modal-historial-ticket::backdrop {
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(2px);
+}
+
+/* Encabezado */
+
+.modal-historial-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px 24px;
+    background: #ffffff;
+    border-bottom: 1px solid #e9edf2;
+}
+
+.modal-historial-header h3 {
+    margin: 0;
+    color: #24364b;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+}
+
+/* Botón cerrar */
+
+#cerrarHistorialTicket {
+    border: 1px solid #d9e0e8;
+    border-radius: 7px;
+    padding: 8px 16px;
+    background: #ffffff;
+    color: #526174;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+#cerrarHistorialTicket:hover {
+    background: #f3f6fa;
+    border-color: #b9c5d3;
+    color: #24364b;
+}
+
+/* Mensajes de estado */
+
+.historial-estado {
+    padding: 22px 24px;
+    color: #64748b;
+    font-size: 14px;
+    text-align: center;
+}
+
+.historial-estado:empty {
+    display: none;
+}
+
+/* Contenedor de tabla */
+
+#historialTablaWrapper {
+    max-height: 60vh;
+    overflow: auto;
+    padding: 0 24px 24px;
+}
+
+#historialTablaWrapper[hidden] {
+    display: none;
+}
+
+/* Tabla */
+
+.tabla-historial {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: #ffffff;
+    font-size: 13px;
+    text-align: left;
+}
+
+.tabla-historial thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 13px 14px;
+    background: #f5f7fa;
+    color: #526174;
+    border-top: 1px solid #e7ebf0;
+    border-bottom: 1px solid #e1e7ee;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.45px;
+    white-space: nowrap;
+}
+
+.tabla-historial thead th:first-child {
+    border-left: 1px solid #e7ebf0;
+    border-top-left-radius: 7px;
+}
+
+.tabla-historial thead th:last-child {
+    border-right: 1px solid #e7ebf0;
+    border-top-right-radius: 7px;
+}
+
+.tabla-historial tbody td {
+    padding: 14px;
+    color: #465568;
+    background: #ffffff;
+    border-bottom: 1px solid #edf0f4;
+    vertical-align: middle;
+    line-height: 1.5;
+}
+
+.tabla-historial tbody tr td:first-child {
+    border-left: 1px solid #edf0f4;
+}
+
+.tabla-historial tbody tr td:last-child {
+    border-right: 1px solid #edf0f4;
+}
+
+.tabla-historial tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.tabla-historial tbody tr:last-child td:first-child {
+    border-bottom-left-radius: 7px;
+}
+
+.tabla-historial tbody tr:last-child td:last-child {
+    border-bottom-right-radius: 7px;
+}
+
+/* Columnas */
+
+.tabla-historial td:nth-child(1),
+.tabla-historial td:nth-child(2) {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.tabla-historial td:nth-child(3) {
+    white-space: nowrap;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.tabla-historial td:nth-child(4) {
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.tabla-historial td:nth-child(5) {
+    min-width: 200px;
+    max-width: 320px;
+    overflow-wrap: anywhere;
+}
+
+/* Responsive */
+
+@media (max-width: 700px) {
+    .modal-historial-ticket {
+        width: 96vw;
+        max-height: 90vh;
+    }
+
+    .modal-historial-header {
+        padding: 16px;
+    }
+
+    .modal-historial-header h3 {
+        font-size: 16px;
+    }
+
+    #historialTablaWrapper {
+        padding: 0 12px 16px;
+        overflow-x: auto;
+    }
+
+    .tabla-historial {
+        min-width: 750px;
+    }
+}
+
+
+
+/* Refuerzo visual del modal: colores de acento y estados diferenciados.
+   Se usan selectores específicos e !important para prevalecer sobre estilos globales. */
+dialog.modal-historial-ticket {
+    color-scheme: light !important;
+    background: #ffffff !important;
+    color: #243247 !important;
+    border: 1px solid #d7e2ef !important;
+}
+
+dialog.modal-historial-ticket .modal-historial-header {
+    background: #f0f6ff !important;
+    border-bottom: 2px solid #c8dcf5 !important;
+    box-shadow: inset 4px 0 0 #3478c5 !important;
+}
+
+dialog.modal-historial-ticket .modal-historial-header h3 {
+    color: #173b67 !important;
+}
+
+dialog.modal-historial-ticket #cerrarHistorialTicket {
+    background: #ffffff !important;
+    color: #245b91 !important;
+    border: 1px solid #a9c5e5 !important;
+}
+
+dialog.modal-historial-ticket #cerrarHistorialTicket:hover {
+    background: #e7f1ff !important;
+    color: #173b67 !important;
+    border-color: #6e9fd5 !important;
+}
+
+dialog.modal-historial-ticket .historial-estado {
+    background: #f8fbff !important;
+    color: #52677f !important;
+}
+
+dialog.modal-historial-ticket #historialTablaWrapper {
+    background: #ffffff !important;
+}
+
+dialog.modal-historial-ticket table.tabla-historial {
+    background: #ffffff !important;
+    color: #26384d !important;
+    border-color: #dce6f1 !important;
+}
+
+dialog.modal-historial-ticket table.tabla-historial thead th {
+    background: #eaf2fc !important;
+    color: #244b75 !important;
+    border-color: #cfdeef !important;
+}
+
+dialog.modal-historial-ticket table.tabla-historial tbody td {
+    background: #ffffff !important;
+    color: #34465c !important;
+    border-color: #e4ebf3 !important;
+}
+
+/* Diferencia visual entre el estado previo y el estado resultante. */
+dialog.modal-historial-ticket table.tabla-historial tbody td:nth-child(1) {
+    background: #f3f5f8 !important;
+    color: #596579 !important;
+    font-weight: 600 !important;
+}
+
+dialog.modal-historial-ticket table.tabla-historial tbody td:nth-child(2) {
+    background: #edf6ff !important;
+    color: #185b91 !important;
+    font-weight: 700 !important;
+}
+
+dialog.modal-historial-ticket table.tabla-historial tbody tr:hover td {
+    filter: brightness(0.975);
+}
+
+dialog.modal-historial-ticket table.tabla-historial tbody tr:hover td:nth-child(1) {
+    background: #e9edf2 !important;
+}
+
+dialog.modal-historial-ticket table.tabla-historial tbody tr:hover td:nth-child(2) {
+    background: #deedfc !important;
+}
+
+dialog.modal-historial-ticket table.tabla-historial tbody td:nth-child(3) {
+    color: #64748b !important;
+}
+
+dialog.modal-historial-ticket table.tabla-historial tbody td:nth-child(5) {
+    color: #3d5068 !important;
+}
+
+/* Etiquetas de estados del historial */
+
+.historial-estado-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 11px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    border: 1px solid transparent;
+}
+
+/* Abierto: azul */
+.historial-estado-badge.estado-abierto {
+    color: #1d5fa7 !important;
+    background: #e7f1ff !important;
+    border-color: #bfd8f5 !important;
+}
+
+/* En Progreso: naranjo */
+.historial-estado-badge.estado-progreso {
+    color: #a85b0a !important;
+    background: #fff1dc !important;
+    border-color: #f4d09b !important;
+}
+
+/* Cerrado: verde */
+.historial-estado-badge.estado-cerrado {
+    color: #247344 !important;
+    background: #e5f5eb !important;
+    border-color: #b9e2c8 !important;
+}
+
+/* Sin estado u otro valor */
+.historial-estado-badge.estado-sin-definir {
+    color: #64748b !important;
+    background: #f1f3f5 !important;
+    border-color: #dce1e7 !important;
+}
+
+/* Las celdas ya no necesitan fondos diferenciados */
+.tabla-historial tbody td:nth-child(1),
+.tabla-historial tbody td:nth-child(2) {
+    background: #ffffff !important;
+}
+/* Etiquetas uniformes para todos los estados */
+.historial-estado-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 112px;
+    min-width: 112px;
+    height: 30px;
+    box-sizing: border-box;
+
+    padding: 0 8px;
+    border-radius: 6px;
+
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    border: 1px solid transparent;
+}
+
+/* Abierto */
+.historial-estado-badge.estado-abierto {
+    color: #1d5fa7 !important;
+    background: #e7f1ff !important;
+    border-color: #bfd8f5 !important;
+}
+
+/* En Progreso */
+.historial-estado-badge.estado-progreso {
+    color: #a85b0a !important;
+    background: #fff1dc !important;
+    border-color: #f4d09b !important;
+}
+
+/* Cerrado */
+.historial-estado-badge.estado-cerrado {
+    color: #247344 !important;
+    background: #e5f5eb !important;
+    border-color: #b9e2c8 !important;
+}
+
+/* Otros estados */
+.historial-estado-badge.estado-sin-definir {
+    color: #64748b !important;
+    background: #f1f3f5 !important;
+    border-color: #dce1e7 !important;
+}
+</style>
 
 <style>
 /* =====================================================
@@ -785,6 +1618,70 @@
 </style>
 
 
+
+<style>
+/* Distribución integrada: formulario a la izquierda y listado a la derecha. */
+.tickets-layout-nuevo {
+    display: grid !important;
+    grid-template-columns: minmax(360px, 0.78fr) minmax(0, 1.55fr) !important;
+    align-items: start;
+    gap: 14px !important;
+}
+.tickets-layout-nuevo > .ticket-form-card {
+    min-width: 0;
+}
+.tickets-layout-nuevo > .tickets-results-card {
+    min-width: 0;
+    overflow: hidden;
+}
+.tickets-layout-nuevo .tickets-table-wrapper {
+    max-height: calc(100vh - 290px);
+    overflow: auto;
+}
+.tickets-layout-nuevo .tickets-data-table {
+    min-width: 950px;
+}
+.ticket-page-header .ticket-eyebrow { color: #398d19; }
+.ticket-form-card {
+    background: #fff; border: 1px solid #d9e3ec; border-radius: 11px;
+    box-shadow: 0 3px 12px rgba(24,50,74,.06); padding: 15px;
+}
+.ticket-form-heading { display:flex; align-items:center; gap:10px; padding-bottom:10px; margin-bottom:12px; border-bottom:1px solid #e5ebf0; }
+.ticket-form-heading h3 { margin:0; color:#18324a; font-size:15px; }
+.ticket-form-heading p { margin:3px 0 0; color:#64748b; font-size:11px; }
+.ticket-form-icon { display:grid; place-items:center; width:34px; height:34px; border-radius:8px; background:#edf5e8; color:#398d19; }
+.ticket-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.ticket-field { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.ticket-field.full-width { grid-column:1/-1; }
+.ticket-field label { color:#29445f; font-size:11px; font-weight:700; }
+.ticket-field input,.ticket-field select,.ticket-field textarea { box-sizing:border-box; width:100%; min-width:0; border:1px solid #cbd7e2; border-radius:7px; background:#fff; color:#18324a; padding:8px; font:12px inherit; }
+.ticket-field input,.ticket-field select { height:34px; }
+.ticket-field textarea { min-height:65px; resize:vertical; }
+.ticket-field input:focus,.ticket-field select:focus,.ticket-field textarea:focus { outline:0; border-color:#398d19; box-shadow:0 0 0 2px rgba(57,141,25,.12); }
+.ticket-field .required { color:#dc3545; }
+#sla_resuelto { display:block; min-height:34px; box-sizing:border-box; padding:9px; border:1px solid #dce8d5; border-radius:7px; background:#f5f9f2; color:#47752f; font-size:11px; }
+.ticket-form-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid #e5ebf0; }
+.ticket-required-note { color:#718096; font-size:10px; }
+.ticket-form-actions { display:flex; gap:7px; }
+.ticket-cancel-button,.ticket-save-button { display:inline-flex; align-items:center; justify-content:center; min-height:32px; padding:0 11px; border-radius:7px; font-size:11px; font-weight:700; text-decoration:none; }
+.ticket-cancel-button { border:1px solid #cbd5e1; background:#fff; color:#334155; }
+.ticket-save-button { border:1px solid #398d19; background:#398d19; color:#fff; cursor:pointer; }
+.ticket-errors { margin-bottom:10px; }
+.ticket-page-header h2 { margin:2px 0 4px; }
+@media (max-width: 1100px) {
+ .tickets-layout-nuevo { grid-template-columns:minmax(320px,.85fr) minmax(0,1.2fr) !important; }
+}
+@media (max-width: 850px) {
+ .tickets-layout-nuevo { grid-template-columns:1fr !important; }
+ .tickets-layout-nuevo .tickets-table-wrapper { max-height:none; }
+}
+@media (max-width: 520px) {
+ .ticket-form-grid { grid-template-columns:1fr; }
+ .ticket-field.full-width { grid-column:auto; }
+ .ticket-form-footer,.ticket-form-actions { align-items:stretch; flex-direction:column; }
+}
+</style>
+
 <script>
 
 document.addEventListener("DOMContentLoaded", function () {
@@ -925,5 +1822,6 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 
 </script>
+
 
 {% endblock %}

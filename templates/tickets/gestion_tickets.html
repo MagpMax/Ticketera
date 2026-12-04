@@ -714,6 +714,172 @@
 .kanban-page .kanban-columna-cabecera .kanban-contador {
     margin-left: 0;
 }
+/* =========================================
+   MODAL CIERRE DE TICKET - ESTILO CLARO
+   ========================================= */
+
+.modal-cierre-ticket {
+    width: min(520px, calc(100% - 32px));
+    max-width: 520px;
+    max-height: 90vh;
+    padding: 0;
+    border: 1px solid #dce5ed;
+    border-radius: 14px;
+    background: #ffffff;
+    color: #243b53;
+    box-shadow: 0 18px 50px rgba(20, 45, 70, 0.20);
+    overflow: hidden;
+}
+
+.modal-cierre-ticket::backdrop {
+    background: rgba(25, 42, 58, 0.48);
+    backdrop-filter: blur(3px);
+}
+
+.modal-cierre-contenido {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 26px;
+}
+
+.modal-cierre-contenido h2 {
+    margin: 0;
+    padding-bottom: 13px;
+    border-bottom: 1px solid #e5edf4;
+    color: #173653;
+    font-size: 21px;
+    font-weight: 700;
+}
+
+.modal-cierre-contenido > p {
+    margin: 0;
+    color: #64788b;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.modal-cierre-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.modal-cierre-campo[hidden] {
+    display: none !important;
+}
+
+.modal-cierre-campo label {
+    color: #334e68;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.modal-cierre-campo .required {
+    color: #dc4545;
+    font-weight: 700;
+}
+
+.modal-cierre-campo input,
+.modal-cierre-campo textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px 13px;
+    border: 1px solid #cbd8e4;
+    border-radius: 8px;
+    outline: none;
+    background: #f8fafc;
+    color: #243b53;
+    font-family: inherit;
+    font-size: 13px;
+    transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+
+.modal-cierre-campo input {
+    height: 42px;
+}
+
+.modal-cierre-campo textarea {
+    min-height: 115px;
+    resize: vertical;
+    line-height: 1.5;
+}
+
+.modal-cierre-campo input:focus,
+.modal-cierre-campo textarea:focus {
+    border-color: #3984c6;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(57, 132, 198, 0.13);
+}
+
+.modal-cierre-campo small {
+    min-height: 14px;
+    color: #71869a;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.modal-cierre-acciones {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    padding-top: 15px;
+    border-top: 1px solid #e5edf4;
+}
+
+.modal-cierre-acciones button {
+    min-height: 39px;
+    padding: 9px 17px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.modal-cierre-acciones .ticket-cancel-button {
+    border: 1px solid #cbd8e4;
+    background: #ffffff;
+    color: #52677b;
+}
+
+.modal-cierre-acciones .ticket-cancel-button:hover {
+    border-color: #9aabba;
+    background: #f1f5f9;
+}
+
+.modal-cierre-acciones .ticket-save-button {
+    border: 1px solid #2369a5;
+    background: #2878b9;
+    color: #ffffff;
+}
+
+.modal-cierre-acciones .ticket-save-button:hover {
+    border-color: #195b91;
+    background: #1f659f;
+}
+
+.modal-cierre-acciones button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+@media (max-width: 560px) {
+    .modal-cierre-contenido {
+        padding: 20px;
+    }
+
+    .modal-cierre-acciones {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .modal-cierre-acciones button {
+        width: 100%;
+    }
+}
 </style>
 
 
@@ -1116,9 +1282,19 @@ document.addEventListener("DOMContentLoaded", () => {
     let resolverCierre = null;
 
     function solicitarDatosCierre(requiereHoras) {
-        campoTotalHhCierre.hidden = !requiereHoras;
-        totalHhCierre.value = "";
+        // El campo HH se muestra u oculta explícitamente según la transición.
+        // Al cerrar una tarea se solicita siempre que se informe el total de horas.
+        if (campoTotalHhCierre) {
+            campoTotalHhCierre.hidden = !requiereHoras;
+        }
+        if (totalHhCierre) {
+            totalHhCierre.required = requiereHoras;
+            totalHhCierre.value = "";
+            totalHhCierre.setCustomValidity("");
+        }
+
         resolucionCierre.value = "";
+        resolucionCierre.required = true;
         resolucionCierre.setCustomValidity("");
         modalCierre.showModal();
         resolucionCierre.focus();
@@ -1151,20 +1327,26 @@ document.addEventListener("DOMContentLoaded", () => {
         resolucionCierre.setCustomValidity("");
 
 
-        if (!campoTotalHhCierre.hidden) {
-            if (!totalHhCierre.value) {
+        if (campoTotalHhCierre && !campoTotalHhCierre.hidden) {
+            // Limpiar primero cualquier error personalizado de un intento anterior.
+            // Si no se limpia antes de checkValidity(), el navegador sigue
+            // rechazando el campo aunque el usuario ya haya ingresado un valor.
+            totalHhCierre.setCustomValidity("");
+
+            const valorTotalHh = totalHhCierre.value.trim();
+            if (!valorTotalHh) {
                 totalHhCierre.setCustomValidity(
                     "Debe ingresar el total de HH para cerrar el ticket."
                 );
                 totalHhCierre.reportValidity();
+                totalHhCierre.focus();
                 return;
             }
             if (!totalHhCierre.checkValidity()) {
                 totalHhCierre.reportValidity();
+                totalHhCierre.focus();
                 return;
             }
-
-            totalHhCierre.setCustomValidity("");
         }
 
 
@@ -1280,10 +1462,9 @@ document.addEventListener("DOMContentLoaded", () => {
             );
             let datosCierre = {};
             if (nuevoEstado === "Cerrado") {
-                const totalHhActual = tarjeta.dataset.totalHh.trim();
-                const datosSolicitados = await solicitarDatosCierre(
-                    !totalHhActual
-                );
+                // Siempre solicitar Total HH y resolución al cerrar, incluso
+                // si el ticket ya tenía horas registradas.
+                const datosSolicitados = await solicitarDatosCierre(true);
                 if (!datosSolicitados) return;
                 datosCierre = datosSolicitados;
             }

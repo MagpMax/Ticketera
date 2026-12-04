@@ -160,7 +160,7 @@
 .estadisticas-page button:disabled{opacity:.5;cursor:not-allowed}
 .estadisticas-page .cards{
     display:grid;
-    grid-template-columns:repeat(3,minmax(0,1fr));
+    grid-template-columns:repeat(4,minmax(0,1fr));
     gap:12px;
     margin:0 0 12px;
 }
@@ -176,6 +176,11 @@
     min-height:100px;
     padding:15px 17px;
 }
+.estadisticas-page .card-total{
+    border-left:4px solid #398f16 !important;
+    background:#f5f9f1 !important;
+}
+.estadisticas-page .card-total .value{color:#2f7914}
 .estadisticas-page .card .label{
     color:var(--stats-muted);
     font-size:11px;
@@ -323,7 +328,7 @@
 }
 @media(max-width:1050px){
     .estadisticas-page .estadisticas-layout{grid-template-columns:245px minmax(0,1fr) !important}
-    .estadisticas-page .cards{gap:9px}
+    .estadisticas-page .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
     .estadisticas-page .card{padding:13px}
 }
 @media(max-width:760px){
@@ -394,6 +399,7 @@
 
     <div class="estadisticas-content">
     <section class="cards">
+        <article class="card card-total"><div class="label">Total tickets / tareas · año</div><div class="value" id="kpiTotal">—</div><div class="hint">Suma de incidentes, requerimientos y warnings</div></article>
         <article class="card"><div class="label">Incidentes · año</div><div class="value" id="kpiInc">—</div><div class="hint">Total acumulado</div></article>
         <article class="card"><div class="label">Requerimientos · año</div><div class="value" id="kpiReq">—</div><div class="hint">Total acumulado</div></article>
         <article class="card"><div class="label">Warnings · año</div><div class="value" id="kpiWarning">—</div><div class="hint">Total acumulado</div></article>
@@ -407,7 +413,7 @@
             </div>
             <div class="legend">
                 <label><input type="checkbox" data-series="inc" checked><span class="dot" style="background:#dc5b5b"></span>Incidentes</label>
-                <label><input type="checkbox" data-series="req" checked><span class="dot" style="background:#2563eb"></span>REQ</label>
+                <label><input type="checkbox" data-series="req" checked><span class="dot" style="background:#2563eb"></span>Requerimiento / Tareas</label>
                 <label><input type="checkbox" data-series="warning" checked><span class="dot" style="background:#d98a19"></span>Warnings</label>
             </div>
         </div>
@@ -444,7 +450,7 @@ const esCliente={{ current_user.EsCliente|tojson }};
 let datosMeses=[];
 const numero=v=>Number(v||0);
 const formato=v=>numero(v).toLocaleString("es-CL");
-const nombreMes=(anio,mes)=>new Date(anio,mes-1,1).toLocaleDateString("es-CL",{month:"short",year:"2-digit"}).replace(".","");
+const nombreMes=(anio,mes)=>new Date(anio,mes-1,1).toLocaleDateString("es-CL",{month:"long",year:"numeric"});
 const empresa=document.getElementById("filtroEmpresa");
 const usuario=document.getElementById("filtroUsuario");
 const anio=document.getElementById("filtroAnio");
@@ -513,6 +519,8 @@ function actualizarPantalla(){
   const campos=["inc","req","warning"];
   const sumas={};
   campos.forEach(campo=>sumas[campo]=datosMeses.reduce((suma,mes)=>suma+numero(mes[campo]),0));
+  const totalTickets=sumas.inc+sumas.req+sumas.warning;
+  document.getElementById("kpiTotal").textContent=datosMeses.length?formato(totalTickets):"—";
   document.getElementById("kpiInc").textContent=datosMeses.length?formato(sumas.inc):"—";
   document.getElementById("kpiReq").textContent=datosMeses.length?formato(sumas.req):"—";
   document.getElementById("kpiWarning").textContent=datosMeses.length?formato(sumas.warning):"—";

@@ -181,7 +181,7 @@
             {% endif %}
         </div>
 
-        {% if (current_user.EsAdministrador or current_user.EsCliente) and not errores %}
+       
         <div class="tickets-export-actions" aria-label="Exportar resultados">
 
               {% if not current_user.EsCliente %}
@@ -190,7 +190,7 @@
             <a class="export-excel" href="{{ exportar_excel_url }}" title="Exportar a Excel">Excel</a>
             <a class="export-csv" href="{{ exportar_csv_url }}" title="Exportar a CSV">CSV</a>
         </div>
-        {% endif %}
+    
 
         {% if tickets %}
         <div class="tickets-table-wrapper">
