@@ -3,12 +3,14 @@
 
 {% block title %}Mantención de empresas | Registro de Actividades{% endblock %}
 {% block container_class %}contenedor-mantenimientos{% endblock %}
+
 {% block menu_superior %}{% endblock %}
 
 {% block content %}
+
 <div class="usuarios-page empresas-page">
 
-    <!-- Encabezado -->
+    <!-- ENCABEZADO -->
     <div class="usuarios-header">
         <div>
             <h2>Mantención de empresas</h2>
@@ -21,7 +23,7 @@
         </div>
     </div>
 
-    <!-- Mensajes -->
+    <!-- MENSAJES -->
     {% with mensajes = get_flashed_messages(with_categories=true) %}
         {% for categoria, mensaje in mensajes %}
             <div class="usuarios-alert flash-notification {{ categoria }}">
@@ -30,13 +32,13 @@
         {% endfor %}
     {% endwith %}
 
-    <!-- Tabla -->
+    <!-- TABLA -->
     <div class="usuarios-table-card">
 
         <div class="usuarios-table-heading">
             <div>
                 <h3>Listado de empresas</h3>
-                <p>Detalle de las empresas registradas en el sistema</p>
+                <p>Detalle de empresas y servicios registrados</p>
             </div>
 
             <a class="usuarios-btn usuarios-btn-primary"
@@ -46,18 +48,32 @@
         </div>
 
         <div class="usuarios-table-wrapper">
+
             <table class="usuarios-table empresas-table">
+                <colgroup>
+    <col style="width: 18%;">
+    <col style="width: 34%;">
+    <col style="width: 13%;">
+    <col style="width: 17%;">
+    <col style="width: 18%;">
+</colgroup>
 
                 <thead>
                     <tr>
                         <th>Empresa</th>
+                        <th>Nombre del servicio</th>
+                        <th class="text-center">Logo</th>
+                        <th>Fecha de inicio</th>
                         <th class="text-center">Acciones</th>
                     </tr>
                 </thead>
 
                 <tbody>
+
                     {% for empresa in empresas %}
+
                     <tr>
+
                         <td>
                             <div class="empresa-identificador">
                                 <span class="empresa-icon">▦</span>
@@ -65,41 +81,70 @@
                             </div>
                         </td>
 
+                        <td>{{ empresa.NombreServicio or '—' }}</td>
+                        <td class="empresa-logo-cell">
+                            {% if empresa.LogoEmpresa %}
+                                <img
+                                    src="{{ url_for('maintenance.logo_empresa', empresa_id=empresa.IdEmpresa) }}"
+                                    alt="Logo de {{ empresa.NombreEmpresa }}"
+                                    class="empresa-logo-img">
+                            {% else %}
+                                <span class="empresa-logo-sin-imagen">Sin logo</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {{ empresa.FechaInicio.strftime('%d/%m/%Y')
+                               if empresa.FechaInicio else '—' }}
+                        </td>
+
+                        <!-- ACCIONES -->
                         <td class="text-center">
+
                             <div class="usuarios-row-actions">
 
                                 <a class="usuario-edit-btn"
-                                   href="{{ url_for('maintenance.editar_empresa', empresa_id=empresa.IdEmpresa) }}">
-                                    <span>✎</span> Editar
+                                   href="{{ url_for('maintenance.editar_empresa', empresa_id=empresa.IdEmpresa) }}"
+                                   title="Editar empresa">
+                                    ✎ Editar
                                 </a>
 
                                 <form method="post"
                                       action="{{ url_for('maintenance.eliminar_empresa', empresa_id=empresa.IdEmpresa) }}"
                                       onsubmit="return confirm('¿Eliminar esta empresa?');">
 
-                                    <button type="submit" class="usuario-delete-btn">
-                                        <span>✕</span> Eliminar
+                                    <button type="submit"
+                                            class="usuario-delete-btn"
+                                            title="Eliminar empresa">
+                                        ✕ Eliminar
                                     </button>
+
                                 </form>
 
                             </div>
+
                         </td>
+
                     </tr>
 
                     {% else %}
+
                     <tr>
-                        <td colspan="2" class="usuarios-empty">
+                        <td colspan="4" class="usuarios-empty">
                             <div class="usuarios-empty-icon">▦</div>
                             <strong>No hay empresas registradas</strong>
                             <p>Cuando se creen empresas, aparecerán en este listado.</p>
                         </td>
                     </tr>
+
                     {% endfor %}
+
                 </tbody>
 
             </table>
+
         </div>
 
+        <!-- PIE -->
         <div class="usuarios-table-footer">
             <span>Registro de Actividades</span>
             <span>{{ empresas|length }} empresa(s) en total</span>
@@ -108,4 +153,5 @@
     </div>
 
 </div>
+
 {% endblock %}

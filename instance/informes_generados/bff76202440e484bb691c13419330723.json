@@ -1,0 +1,13 @@
+{
+    "informe_id": "bff76202440e484bb691c13419330723",
+    "tipo_informe": "mensual",
+    "empresa_id": 2,
+    "archivo_word": "bff76202440e484bb691c13419330723.docx",
+    "archivo_pdf": "bff76202440e484bb691c13419330723.pdf",
+    "anio": 2026,
+    "mes": 10,
+    "semana": null,
+    "fecha_inicio": "2026-10-01T00:00:00",
+    "fecha_termino_exclusiva": "2026-11-01T00:00:00",
+    "fecha_generacion": "2026-12-04T11:26:39.841414"
+}

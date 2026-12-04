@@ -1,6 +1,10 @@
 from functools import wraps
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
+from xml.etree import ElementTree
+from flask import send_file, abort
+from io import BytesIO
+
 
 import bcrypt
 from flask import (
@@ -33,23 +37,61 @@ maintenance_bp = Blueprint(
     url_prefix="/mantenimientos"
 )
 
+MAX_LOGO_SIZE = 5 * 1024 * 1024
+LOGO_MIME_TYPES = {
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "png": "image/png",
+    "svg": "image/svg+xml",
+    "pdf": "application/pdf"
+}
+
+
+def _leer_logo(archivo):
+    extension = archivo.filename.rsplit(".", 1)[-1].lower()
+    if extension not in LOGO_MIME_TYPES:
+        raise ValueError("El logo debe ser JPG, PNG, SVG o PDF.")
+
+    contenido = archivo.stream.read(MAX_LOGO_SIZE + 1)
+    if len(contenido) > MAX_LOGO_SIZE:
+        raise ValueError("El logo no puede superar los 5 MB.")
+
+    formato_valido = {
+        "jpg": contenido.startswith(b"\xff\xd8\xff"),
+        "jpeg": contenido.startswith(b"\xff\xd8\xff"),
+        "png": contenido.startswith(b"\x89PNG\r\n\x1a\n"),
+        "pdf": contenido.startswith(b"%PDF-")
+    }
+    if extension == "svg":
+        try:
+            raiz = ElementTree.fromstring(contenido)
+        except ElementTree.ParseError:
+            raise ValueError("El archivo seleccionado no es un SVG v├ílido.")
+        if raiz.tag.rsplit("}", 1)[-1].lower() != "svg":
+            raise ValueError("El archivo seleccionado no es un SVG v├ílido.")
+    elif not formato_valido[extension]:
+        raise ValueError("El contenido no coincide con el formato del logo.")
+
+    return contenido, LOGO_MIME_TYPES[extension]
+
+
 def _resumen_horario_sla(configuracion):
     if configuracion.Es24x7:
-        return "24×7"
+        return "24├ù7"
 
     rangos = []
     if configuracion.LunesJuevesActivo:
         rangos.append(
-            "Lun–Jue "
-            f"{configuracion.LunesJuevesHoraInicio}–"
+            "LunÔÇôJue "
+            f"{configuracion.LunesJuevesHoraInicio}ÔÇô"
             f"{configuracion.LunesJuevesHoraFin}"
         )
     if configuracion.ViernesActivo:
         rangos.append(
-            f"Vie {configuracion.ViernesHoraInicio}–"
+            f"Vie {configuracion.ViernesHoraInicio}ÔÇô"
             f"{configuracion.ViernesHoraFin}"
         )
-    return " · ".join(rangos) or "Sin horario"
+    return " ┬À ".join(rangos) or "Sin horario"
 
 
 def _hora_sla_valida(valor):
@@ -74,24 +116,24 @@ def _validar_horario_sla(
     errores = []
     if es_24x7 and (lunes_jueves_activo or viernes_activo):
         errores.append(
-            "El SLA 24×7 no se puede combinar con rangos semanales."
+            "El SLA 24├ù7 no se puede combinar con rangos semanales."
         )
     if not es_24x7 and not (lunes_jueves_activo or viernes_activo):
-        errores.append("Selecciona 24×7, lunes a jueves o viernes.")
+        errores.append("Selecciona 24├ù7, lunes a jueves o viernes.")
 
     rangos = (
         (
             lunes_jueves_activo,
             lunes_jueves_hora_inicio,
             lunes_jueves_hora_fin,
-            "Ingresa horas válidas para el rango de lunes a jueves.",
+            "Ingresa horas v├ílidas para el rango de lunes a jueves.",
             "La hora Desde de lunes a jueves debe ser anterior a Hasta."
         ),
         (
             viernes_activo,
             viernes_hora_inicio,
             viernes_hora_fin,
-            "Ingresa horas válidas para el rango del viernes.",
+            "Ingresa horas v├ílidas para el rango del viernes.",
             "La hora Desde del viernes debe ser anterior a Hasta."
         )
     )
@@ -166,9 +208,9 @@ def resetear_2fa(user_id):
         db.session.commit()
     except SQLAlchemyError:
         db.session.rollback()
-        flash("No se pudo resetear la verificación 2FA.", "error")
+        flash("No se pudo resetear la verificaci├│n 2FA.", "error")
     else:
-        flash("Verificación 2FA reseteada correctamente.")
+        flash("Verificaci├│n 2FA reseteada correctamente.")
     return redirect(url_for("maintenance.usuarios"))
 
 
@@ -228,7 +270,7 @@ def editar_usuario(user_id=None):
         elif len(valores["usuario"]) > 100:
             errores.append("El usuario no puede superar los 100 caracteres.")
         elif _is_duplicate(User, User.Usuario, valores["usuario"], user_id):
-            errores.append("El nombre de usuario ya está registrado.")
+            errores.append("El nombre de usuario ya est├í registrado.")
 
         if not valores["nombre"]:
             errores.append("El nombre completo es obligatorio.")
@@ -238,24 +280,24 @@ def editar_usuario(user_id=None):
         if not valores["correo"]:
             errores.append("El correo es obligatorio.")
         elif len(valores["correo"]) > 200 or "@" not in valores["correo"]:
-            errores.append("Ingresa un correo válido de hasta 200 caracteres.")
+            errores.append("Ingresa un correo v├ílido de hasta 200 caracteres.")
 
         perfil = db.session.get(Perfil, valores["perfil_id"])
         empresa = db.session.get(Empresa, valores["empresa_id"])
         grupo = db.session.get(GrupoTrabajo, valores["grupo_id"])
         if perfil is None:
-            errores.append("Selecciona un perfil válido.")
+            errores.append("Selecciona un perfil v├ílido.")
         if empresa is None:
-            errores.append("Selecciona una empresa válida.")
+            errores.append("Selecciona una empresa v├ílida.")
         if grupo is None:
-            errores.append("Selecciona un grupo válido.")
+            errores.append("Selecciona un grupo v├ílido.")
         elif empresa is not None and grupo not in empresa.grupos:
             errores.append("El grupo seleccionado no pertenece a la empresa.")
 
         if user_id is None and len(password) < 8:
-            errores.append("La contraseña debe tener al menos 8 caracteres.")
+            errores.append("La contrase├▒a debe tener al menos 8 caracteres.")
         elif password and len(password) < 8:
-            errores.append("La contraseña debe tener al menos 8 caracteres.")
+            errores.append("La contrase├▒a debe tener al menos 8 caracteres.")
 
         if errores:
             return render_template(
@@ -267,7 +309,7 @@ def editar_usuario(user_id=None):
                 errores=errores
             ), 400
 
-        # Evitar que un administrador elimine la última cuenta de administrador.
+        # Evitar que un administrador elimine la ├║ltima cuenta de administrador.
         if (
             user_id is not None
             and user.EsAdministrador
@@ -278,7 +320,7 @@ def editar_usuario(user_id=None):
             ).count()
             if administradores <= 1:
                 errores.append(
-                    "No se puede quitar ni desactivar el último usuario administrador."
+                    "No se puede quitar ni desactivar el ├║ltimo usuario administrador."
                 )
                 return render_template(
                     "mantenimientos/usuario_form.html",
@@ -362,7 +404,7 @@ def editar_perfil(perfil_id=None):
             ).count()
             asignados = User.query.filter_by(IdPerfil=perfil.IdPerfil).count()
             if administradores <= asignados:
-                errores.append("No se puede quitar el último perfil administrador.")
+                errores.append("No se puede quitar el ├║ltimo perfil administrador.")
 
         if errores:
             return render_template(
@@ -595,13 +637,13 @@ def editar_sla(sla_id=None):
         grupo = db.session.get(GrupoTrabajo, int(grupo_id)) if grupo_id.isdigit() else None
         tipo_ticket = db.session.get(TipoTicket, int(tipo_ticket_id)) if tipo_ticket_id.isdigit() else None
         if empresa is None:
-            errores.append("Selecciona una empresa válida.")
+            errores.append("Selecciona una empresa v├ílida.")
         if grupo is None or empresa is None or grupo not in empresa.grupos:
             errores.append("Selecciona un grupo asociado a la empresa.")
         if tipo_ticket is None:
-            errores.append("Selecciona un tipo de ticket válido.")
+            errores.append("Selecciona un tipo de ticket v├ílido.")
         if tipo_sla not in TIPOS_SLA_VALIDOS:
-            errores.append("Selecciona un tipo de SLA válido.")
+            errores.append("Selecciona un tipo de SLA v├ílido.")
 
         minutos = None
         try:
@@ -610,11 +652,11 @@ def editar_sla(sla_id=None):
             if not horas_decimal.is_finite() or horas_decimal <= 0:
                 errores.append("El tiempo de respuesta debe ser mayor a 0 horas.")
             elif minutos_decimal != minutos_decimal.to_integral_value():
-                errores.append("El tiempo debe equivaler a un número entero de minutos.")
+                errores.append("El tiempo debe equivaler a un n├║mero entero de minutos.")
             else:
                 minutos = int(minutos_decimal)
         except (InvalidOperation, ValueError):
-            errores.append("Ingresa un tiempo de respuesta válido en horas.")
+            errores.append("Ingresa un tiempo de respuesta v├ílido en horas.")
 
         try:
             porcentaje_verde_entero = int(porcentaje_verde)
@@ -652,7 +694,7 @@ def editar_sla(sla_id=None):
             existente = duplicado.first()
             if existente:
                 flash(
-                    "Ya existe una configuración SLA para esa empresa, grupo y tipo de ticket.",
+                    "Ya existe una configuraci├│n SLA para esa empresa, grupo y tipo de ticket.",
                     "error"
                 )
                 return redirect(url_for(
@@ -700,11 +742,11 @@ def editar_sla(sla_id=None):
         except IntegrityError:
             db.session.rollback()
             flash(
-                "Ya existe esa combinación de empresa, grupo y tipo de ticket para SLA.",
+                "Ya existe esa combinaci├│n de empresa, grupo y tipo de ticket para SLA.",
                 "error"
             )
             return redirect(url_for("maintenance.slas"))
-        flash("Configuración de SLA guardada correctamente.")
+        flash("Configuraci├│n de SLA guardada correctamente.")
         return redirect(url_for("maintenance.slas"))
 
     empresa = db.session.get(Empresa, int(empresa_id)) if empresa_id.isdigit() else None
@@ -737,11 +779,11 @@ def eliminar_sla(sla_id):
         abort(404)
     if Ticket.query.filter_by(IdSlaConfig=sla_id).first():
         flash(
-            "No se puede eliminar el SLA porque está asociado a tickets. Puedes desactivarlo.",
+            "No se puede eliminar el SLA porque est├í asociado a tickets. Puedes desactivarlo.",
             "error"
         )
         return redirect(url_for("maintenance.slas"))
-    return _eliminar_registro(configuracion, "la configuración SLA", "maintenance.slas")
+    return _eliminar_registro(configuracion, "la configuraci├│n SLA", "maintenance.slas")
 
 
 @maintenance_bp.route("/empresas")
@@ -765,8 +807,19 @@ def editar_empresa(empresa_id=None):
 
     errores = []
     nombre = empresa.NombreEmpresa or ""
+    nombre_servicio = empresa.NombreServicio or ""
+    fecha_inicio = (
+        empresa.FechaInicio.isoformat() if empresa.FechaInicio else ""
+    )
     if request.method == "POST":
         nombre = request.form.get("nombre", "").strip()
+        nombre_servicio = request.form.get("nombre_servicio", "").strip()
+        fecha_inicio = request.form.get("fecha_inicio", "").strip()
+        fecha_inicio_valor = None
+        archivo_logo = request.files.get("logo")
+        logo = None
+        logo_mime_type = None
+
         if not nombre:
             errores.append("El nombre de la empresa es obligatorio.")
         elif len(nombre) > 200:
@@ -774,15 +827,45 @@ def editar_empresa(empresa_id=None):
         elif _is_duplicate(Empresa, Empresa.NombreEmpresa, nombre, empresa_id):
             errores.append("Ya existe una empresa con ese nombre.")
 
+        if not nombre_servicio:
+            errores.append("El nombre del servicio es obligatorio.")
+        elif len(nombre_servicio) > 200:
+            errores.append("El nombre del servicio no puede superar los 200 caracteres.")
+
+        if fecha_inicio:
+            try:
+                fecha_inicio_valor = datetime.strptime(
+                    fecha_inicio,
+                    "%Y-%m-%d"
+                ).date()
+            except ValueError:
+                errores.append("La fecha de inicio no es v├ílida.")
+            else:
+                if fecha_inicio_valor.isoformat() != fecha_inicio:
+                    errores.append("La fecha de inicio no es v├ílida.")
+
+        if archivo_logo and archivo_logo.filename:
+            try:
+                logo, logo_mime_type = _leer_logo(archivo_logo)
+            except ValueError as error:
+                errores.append(str(error))
+
         if errores:
             return render_template(
                 "mantenimientos/empresa_form.html",
                 empresa=empresa,
                 nombre=nombre,
+                nombre_servicio=nombre_servicio,
+                fecha_inicio=fecha_inicio,
                 errores=errores
             ), 400
 
         empresa.NombreEmpresa = nombre
+        empresa.NombreServicio = nombre_servicio
+        empresa.FechaInicio = fecha_inicio_valor
+        if logo is not None:
+            empresa.LogoEmpresa = logo
+            empresa.LogoMimeType = logo_mime_type
         db.session.add(empresa)
         try:
             db.session.commit()
@@ -798,6 +881,8 @@ def editar_empresa(empresa_id=None):
         "mantenimientos/empresa_form.html",
         empresa=empresa,
         nombre=nombre,
+        nombre_servicio=nombre_servicio,
+        fecha_inicio=fecha_inicio,
         errores=errores
     )
 
@@ -852,7 +937,7 @@ def editar_grupo(grupo_id=None):
         if not empresas_seleccionadas:
             errores.append("Asigna el grupo al menos a una empresa.")
         if len(empresas_seleccionadas) != len(empresa_ids):
-            errores.append("Selecciona empresas válidas.")
+            errores.append("Selecciona empresas v├ílidas.")
         if grupo.IdGrupo:
             empresas_seleccionadas_ids = {
                 empresa.IdEmpresa for empresa in empresas_seleccionadas
@@ -911,7 +996,7 @@ def eliminar_usuario(user_id):
     if usuario is None:
         abort(404)
     if usuario.IdUsuario == current_user.IdUsuario:
-        flash("No puedes eliminar la cuenta con la que iniciaste sesión.", "error")
+        flash("No puedes eliminar la cuenta con la que iniciaste sesi├│n.", "error")
         return redirect(url_for("maintenance.usuarios"))
     if Ticket.query.filter_by(UsuarioCreacion=usuario.IdUsuario).first():
         flash(
@@ -924,7 +1009,7 @@ def eliminar_usuario(user_id):
         User.IdUsuario != usuario.IdUsuario
     ).first():
         flash(
-            "No se puede eliminar el último usuario administrador.",
+            "No se puede eliminar el ├║ltimo usuario administrador.",
             "error"
         )
         return redirect(url_for("maintenance.usuarios"))
@@ -944,7 +1029,7 @@ def eliminar_perfil(perfil_id):
         abort(404)
     if User.query.filter_by(IdPerfil=perfil.IdPerfil).first():
         flash(
-            "No se puede eliminar el perfil porque está asignado a usuarios.",
+            "No se puede eliminar el perfil porque est├í asignado a usuarios.",
             "error"
         )
         return redirect(url_for("maintenance.perfiles"))
@@ -953,7 +1038,7 @@ def eliminar_perfil(perfil_id):
         Perfil.IdPerfil != perfil.IdPerfil
     ).first():
         flash(
-            "No se puede eliminar el último perfil administrador.",
+            "No se puede eliminar el ├║ltimo perfil administrador.",
             "error"
         )
         return redirect(url_for("maintenance.perfiles"))
@@ -976,7 +1061,7 @@ def eliminar_tipo_ticket(tipo_id):
         abort(404)
     if Ticket.query.filter_by(IdTipoTicket=tipo.IdTipoTicket).first():
         flash(
-            "No se puede eliminar el tipo porque está asociado a tickets.",
+            "No se puede eliminar el tipo porque est├í asociado a tickets.",
             "error"
         )
         return redirect(url_for("maintenance.tipos_ticket"))
@@ -1024,4 +1109,24 @@ def eliminar_grupo(grupo_id):
         grupo,
         "el grupo",
         "maintenance.grupos"
+    )
+
+
+
+@maintenance_bp.route('/empresas/<int:empresa_id>/logo')
+@login_required
+def logo_empresa(empresa_id):
+
+    empresa = Empresa.query.get_or_404(empresa_id)
+
+    if not empresa.LogoEmpresa:
+        abort(404)
+
+    mime_type = empresa.LogoMimeType or 'image/png'
+
+    return send_file(
+        BytesIO(empresa.LogoEmpresa),
+        mimetype=mime_type,
+        download_name=f'logo_empresa_{empresa_id}',
+        as_attachment=False
     )

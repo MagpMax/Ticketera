@@ -6,29 +6,29 @@
 {% endblock %}
 
 {% block container_class %}contenedor-mantenimientos{% endblock %}
+
 {% block menu_superior %}{% endblock %}
 
 {% block content %}
-<div class="usuarios-page empresas-page empresa-edicion-page">
 
-    <!-- Encabezado -->
+<div class="usuarios-page empresas-page">
+
+    <!-- ENCABEZADO -->
     <div class="usuarios-header">
         <div>
             <h2>
                 {{ 'Editar empresa' if empresa.IdEmpresa else 'Crear empresa' }}
             </h2>
-
             <p>
                 Configura la información de las empresas disponibles para asignar a los usuarios.
             </p>
         </div>
     </div>
 
-    <!-- Errores de validación -->
+    <!-- ERRORES DE VALIDACIÓN -->
     {% if errores %}
     <div class="usuarios-alert error">
         <strong>Se encontraron errores en el formulario:</strong>
-
         <ul>
             {% for error in errores %}
                 <li>{{ error }}</li>
@@ -37,11 +37,14 @@
     </div>
     {% endif %}
 
-    <form method="post" class="usuario-form">
+    <!-- FORMULARIO -->
+    <form method="post"
+          enctype="multipart/form-data"
+          class="usuario-form">
 
-        <!-- Información de empresa -->
         <div class="usuario-form-card">
 
+            <!-- ENCABEZADO DE TARJETA -->
             <div class="usuario-form-heading">
                 <div class="usuario-form-icon empresa-form-icon">▦</div>
 
@@ -51,6 +54,7 @@
                 </div>
             </div>
 
+            <!-- CAMPOS -->
             <div class="usuario-form-grid">
 
                 <div class="usuario-form-field usuario-field-full">
@@ -68,16 +72,63 @@
                         placeholder="Ej: Empresa ABC"
                         value="{{ nombre }}">
 
+                    <small></small>
+                </div>
+
+                <div class="usuario-form-field usuario-field-full">
+                    <label for="nombre_servicio">
+                        Nombre del servicio <span class="required">*</span>
+                    </label>
+
+                    <input
+                        id="nombre_servicio"
+                        name="nombre_servicio"
+                        type="text"
+                        maxlength="200"
+                        required
+                        autocomplete="organization"
+                        placeholder="Ej: Servicio ABC"
+                        value="{{ nombre_servicio }}">
+
+                    <small></small>
+                </div>
+
+                <div class="usuario-form-field">
+                    <label for="fecha_inicio">Fecha de inicio</label>
+
+                    <input
+                        id="fecha_inicio"
+                        name="fecha_inicio"
+                        type="date"
+                        value="{{ fecha_inicio }}">
+
                     <small>
-                        Ingresa el nombre que se utilizará para identificar
-                        y asignar esta empresa dentro del sistema.
+                        Opcional. Fecha en que comenzó el servicio.
+                    </small>
+                </div>
+
+                <div class="usuario-form-field">
+                    <label for="logo">Logo de la empresa</label>
+
+                    <input
+                        id="logo"
+                        name="logo"
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.svg,.pdf">
+
+                    <small>
+                        Formatos permitidos: JPG, PNG, SVG o PDF.
+                        Tamaño máximo: 5 MB.
+                        {% if empresa.LogoEmpresa %}
+                            Ya hay un logo guardado; al seleccionar otro se reemplazará.
+                        {% endif %}
                     </small>
                 </div>
 
             </div>
         </div>
 
-        <!-- Acciones -->
+        <!-- ACCIONES -->
         <div class="usuario-form-actions">
 
             <a class="usuarios-btn usuarios-btn-secondary"
@@ -85,7 +136,8 @@
                 Cancelar
             </a>
 
-            <button type="submit" class="usuarios-btn usuarios-btn-primary">
+            <button type="submit"
+                    class="usuarios-btn usuarios-btn-primary">
                 <span>✓</span>
                 Guardar empresa
             </button>
@@ -95,4 +147,5 @@
     </form>
 
 </div>
+
 {% endblock %}

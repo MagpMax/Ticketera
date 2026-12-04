@@ -1,14 +1,15 @@
+"""
+Rutas Flask del módulo de informes.
+
+Las funciones auxiliares se encuentran en funciones.py.
+Se conserva el nombre del Blueprint y los endpoints existentes.
+"""
 
 import json
-import shutil
-import subprocess
-import unicodedata
 import uuid
-
-from copy import deepcopy
 from datetime import datetime, timedelta
-from functools import wraps
 from pathlib import Path
+from functools import wraps
 
 from flask import (
     Blueprint,
@@ -24,22 +25,30 @@ from flask_login import current_user, login_required
 from sqlalchemy import and_, or_
 
 from docx import Document
-from docx.oxml.ns import qn
 
-from models import db
 from models.company import Empresa
 from models.ticket import Ticket
 from models.user import User
 
+from .funciones import (
+    directorio_informes,
+    eliminar_informes_anteriores,
+    obtener_archivo_metadata,
+    reemplazar_variables_documento,
+    reemplazar_logo_documento,
+    completar_tabla_actividades,
+    completar_tablas_por_profesional,
+    formatear_fecha,
+    convertir_word_a_pdf,
+    obtener_hito,
+)
+
+
+
+
+
 
 informes_bp = Blueprint("informes", __name__)
-
-
-# ---------------------------------------------------------
-# AUTORIZACIÓN
-# ---------------------------------------------------------
-
-
 
 
 def admin_required(view):
@@ -52,393 +61,6 @@ def admin_required(view):
 
     return wrapped_view
 
-
-# ---------------------------------------------------------
-# DIRECTORIOS Y ARCHIVOS
-# ---------------------------------------------------------
-
-def directorio_informes():
-    """
-    Directorio persistente donde se almacenan los documentos
-    Word y PDF generados.
-    """
-    directorio = Path(current_app.instance_path) / "informes_generados"
-    directorio.mkdir(parents=True, exist_ok=True)
-    return directorio
-
-
-def eliminar_informes_anteriores(directorio, informe_actual_id):
-    """
-    Elimina los archivos de informes anteriores una vez que el nuevo
-    informe ya fue generado correctamente.
-
-    Se conservan únicamente los tres archivos del informe actual:
-    DOCX, PDF y JSON de metadatos.
-    """
-    extensiones_informes = {".docx", ".pdf", ".json"}
-
-    for archivo in directorio.iterdir():
-        if not archivo.is_file():
-            continue
-
-        if archivo.suffix.lower() not in extensiones_informes:
-            continue
-
-        if archivo.stem == informe_actual_id:
-            continue
-
-        try:
-            archivo.unlink()
-        except OSError as error:
-            current_app.logger.warning(
-                "No se pudo eliminar el archivo de informe anterior %s: %s",
-                archivo,
-                error,
-            )
-
-
-def obtener_archivo_metadata(informe_id):
-    """
-    Recupera los metadatos de un informe generado.
-    """
-    if not informe_id or not informe_id.isalnum():
-        abort(404)
-
-    archivo = directorio_informes() / f"{informe_id}.json"
-
-    if not archivo.exists():
-        abort(404)
-
-    with archivo.open("r", encoding="utf-8") as f:
-        metadata = json.load(f)
-
-    # Un cliente solo puede acceder a informes de su empresa.
-    if current_user.EsCliente:
-        if str(metadata.get("empresa_id")) != str(current_user.IdEmpresa):
-            abort(403)
-
-    return metadata
-
-
-# ---------------------------------------------------------
-# REEMPLAZO DE VARIABLES EN WORD
-# ---------------------------------------------------------
-
-def reemplazar_en_parrafo(parrafo, reemplazos):
-    """
-    Reemplaza marcadores aunque Word los haya dividido entre varios runs.
-    """
-    texto_original = parrafo.text or ""
-    if not texto_original:
-        return
-
-    texto = texto_original
-    for variable, valor in reemplazos.items():
-        texto = texto.replace(variable, str(valor or ""))
-
-    if texto == texto_original:
-        return
-
-    if parrafo.runs:
-        parrafo.runs[0].text = texto
-        for run in parrafo.runs[1:]:
-            run.text = ""
-    else:
-        parrafo.add_run(texto)
-
-
-def reemplazar_en_contenedor(contenedor, reemplazos):
-    """
-    Reemplaza únicamente los marcadores encontrados dentro de cada párrafo.
-    Conserva el resto del texto del párrafo y los nodos de texto no afectados,
-    incluso cuando el marcador está dividido entre varios runs de Word.
-    """
-    elemento = contenedor._element
-
-    for parrafo_xml in elemento.iter(qn("w:p")):
-        nodos_texto = list(parrafo_xml.iter(qn("w:t")))
-        if not nodos_texto:
-            continue
-
-        for marcador, valor in reemplazos.items():
-            sustitucion = str(valor or "")
-
-            # Repetir hasta reemplazar todas las apariciones del marcador
-            # dentro de este párrafo.
-            while True:
-                textos = [nodo.text or "" for nodo in nodos_texto]
-                texto_completo = "".join(textos)
-                posicion = texto_completo.find(marcador)
-
-                if posicion < 0:
-                    break
-
-                fin = posicion + len(marcador)
-                acumulado = 0
-                indice_inicio = indice_fin = None
-                offset_inicio = offset_fin = 0
-
-                for indice, texto_nodo in enumerate(textos):
-                    siguiente = acumulado + len(texto_nodo)
-
-                    if indice_inicio is None and posicion < siguiente:
-                        indice_inicio = indice
-                        offset_inicio = posicion - acumulado
-
-                    if fin <= siguiente:
-                        indice_fin = indice
-                        offset_fin = fin - acumulado
-                        break
-
-                    acumulado = siguiente
-
-                if indice_inicio is None or indice_fin is None:
-                    break
-
-                if indice_inicio == indice_fin:
-                    texto_nodo = textos[indice_inicio]
-                    nodos_texto[indice_inicio].text = (
-                        texto_nodo[:offset_inicio]
-                        + sustitucion
-                        + texto_nodo[offset_fin:]
-                    )
-                else:
-                    texto_inicio = textos[indice_inicio]
-                    texto_fin = textos[indice_fin]
-
-                    # El texto anterior al marcador permanece en su run.
-                    # La sustitución ocupa el lugar del marcador.
-                    nodos_texto[indice_inicio].text = (
-                        texto_inicio[:offset_inicio] + sustitucion
-                    )
-
-                    # Solo se vacían los nodos que contenían el interior
-                    # del marcador; el texto posterior se conserva.
-                    for indice in range(indice_inicio + 1, indice_fin):
-                        nodos_texto[indice].text = ""
-
-                    nodos_texto[indice_fin].text = texto_fin[offset_fin:]
-
-                nodos_texto[0].set(
-                    "{http://www.w3.org/XML/1998/namespace}space",
-                    "preserve"
-                )
-
-
-def reemplazar_variables_documento(documento, reemplazos):
-    """
-    Reemplaza todas las apariciones de cada marcador en el documento:
-    cuerpo, tablas, cuadros de texto, encabezados y pies de página
-    normales, de primera página y de páginas pares.
-    """
-    contenedores_procesados = set()
-
-    def procesar(contenedor):
-        elemento = contenedor._element
-        identificador = id(elemento)
-
-        if identificador in contenedores_procesados:
-            return
-
-        contenedores_procesados.add(identificador)
-        reemplazar_en_contenedor(contenedor, reemplazos)
-
-    # Cuerpo completo: párrafos, tablas y contenido XML anidado.
-    procesar(documento)
-
-    for seccion in documento.sections:
-        procesar(seccion.header)
-        procesar(seccion.footer)
-        procesar(seccion.first_page_header)
-        procesar(seccion.first_page_footer)
-        procesar(seccion.even_page_header)
-        procesar(seccion.even_page_footer)
-
-
-# ---------------------------------------------------------
-# TABLA DE ACTIVIDADES
-# ---------------------------------------------------------
-
-def normalizar_texto(texto):
-    texto = unicodedata.normalize("NFD", texto or "")
-    texto = "".join(
-        caracter for caracter in texto
-        if unicodedata.category(caracter) != "Mn"
-    )
-
-    return " ".join(texto.casefold().split())
-
-
-
-def buscar_tabla_actividades(documento):
-    encabezados_requeridos = {
-        "fecha inicio",
-        "fecha termino",
-        "tipo",
-        "actividad",
-        "descripcion detallada",
-        "estado",
-        "tiempo estimado",
-    }
-
-    for tabla in documento.tables:
-        for indice_fila, fila in enumerate(tabla.rows):
-
-            encabezados = {
-                normalizar_texto(celda.text)
-                for celda in fila.cells
-            }
-
-            if encabezados_requeridos.issubset(encabezados):
-                return tabla, indice_fila
-
-    return None, None
-
-
-
-def formatear_fecha(fecha):
-    if not fecha:
-        return ""
-
-    return fecha.strftime("%d-%m-%Y")
-
-
-def formatear_horas(horas):
-    if horas is None:
-        return ""
-
-    return str(horas)
-
-
-
-
-def completar_tabla_actividades(documento, tickets):
-
-    tabla, indice_encabezado = buscar_tabla_actividades(documento)
-
-    if tabla is None:
-        raise ValueError(
-            "No se encontró la tabla de actividades "
-            "con sus siete encabezados."
-        )
-
-    indice_modelo = indice_encabezado + 1
-
-    if indice_modelo >= len(tabla.rows):
-        raise ValueError(
-            "La plantilla no contiene una fila modelo "
-            "para insertar las actividades."
-        )
-
-    # Guardar la fila modelo conservando su formato.
-    fila_modelo_xml = deepcopy(tabla.rows[indice_modelo]._tr)
-
-    # Eliminar las filas posteriores al encabezado.
-    for fila in list(tabla.rows[indice_modelo:]):
-        tabla._tbl.remove(fila._tr)
-
-    # Punto de inserción inicial: encabezado.
-    fila_anterior_xml = tabla.rows[indice_encabezado]._tr
-
-    for indice_ticket, ticket in enumerate(tickets):
-
-        # Clonar la fila modelo.
-        nueva_fila_xml = deepcopy(fila_modelo_xml)
-
-        # Insertar después de la última fila agregada.
-        fila_anterior_xml.addnext(nueva_fila_xml)
-        fila_anterior_xml = nueva_fila_xml
-
-        # Obtener la fila recién insertada mediante su índice.
-        nueva_fila = tabla.rows[indice_encabezado + 1 + indice_ticket]
-
-        valores = [
-            formatear_fecha(ticket.FechaApertura),
-            formatear_fecha(ticket.FechaCierre),
-            ticket.tipo_ticket.NombreTipo if ticket.tipo_ticket else "",
-            ticket.Titulo or "",
-            ticket.Descripcion or "",
-            ticket.Estado or "",
-            formatear_horas(ticket.TotalHH),
-        ]
-
-        if len(nueva_fila.cells) != 7:
-            raise ValueError(
-                "La fila de actividades no contiene siete columnas."
-            )
-
-        for indice, valor in enumerate(valores):
-            nueva_fila.cells[indice].text = str(valor or "")
-
-
-
-
-# ---------------------------------------------------------
-# GENERACIÓN DEL PDF PARA VISTA PREVIA
-# ---------------------------------------------------------
-
-def obtener_ejecutable_libreoffice():
-    """
-    Busca LibreOffice en el PATH y en las rutas habituales de Windows.
-    También contempla instalaciones Linux para el futuro despliegue.
-    """
-    posibles_rutas = [
-        shutil.which("soffice"),
-        shutil.which("libreoffice"),
-        r"C:\\Program Files\\LibreOffice\\program\\soffice.exe",
-        r"C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe",
-        "/usr/bin/libreoffice",
-        "/usr/bin/soffice",
-        "/snap/bin/libreoffice",
-    ]
-
-    for ruta in posibles_rutas:
-        if ruta and Path(ruta).is_file():
-            return str(ruta)
-
-    raise RuntimeError(
-        "No se encontró LibreOffice. Se buscó en el PATH y en las rutas "
-        "habituales de Windows/Linux. Verifica la instalación o configura "
-        "la ruta del ejecutable en obtener_ejecutable_libreoffice()."
-    )
-
-
-def convertir_word_a_pdf(archivo_word, directorio):
-    """
-    Convierte el DOCX a PDF mediante LibreOffice en modo headless.
-    Busca soffice/libreoffice en el PATH y en las rutas habituales de Windows.
-    """
-    libreoffice = obtener_ejecutable_libreoffice()
-
-    resultado = subprocess.run(
-        [
-            libreoffice,
-            "--headless",
-            "--convert-to",
-            "pdf",
-            "--outdir",
-            str(directorio),
-            str(archivo_word),
-        ],
-        capture_output=True,
-        text=True,
-        timeout=120,
-    )
-
-    archivo_pdf = directorio / f"{archivo_word.stem}.pdf"
-
-    if resultado.returncode != 0 or not archivo_pdf.exists():
-        detalle = resultado.stderr or resultado.stdout or "Sin detalle del proceso."
-        raise RuntimeError(
-            "No fue posible convertir el informe a PDF. " + detalle
-        )
-
-    return archivo_pdf
-
-
-# ---------------------------------------------------------
-# PÁGINA PRINCIPAL
-# ---------------------------------------------------------
 
 @informes_bp.get("/informes")
 @login_required
@@ -504,10 +126,6 @@ def pagina_informes():
     )
 
 
-# ---------------------------------------------------------
-# GENERAR INFORME WORD Y PDF
-# ---------------------------------------------------------
-
 @informes_bp.post("/informes/generar")
 @login_required
 @admin_required
@@ -519,12 +137,11 @@ def generar_informe():
         anio = int(request.form.get("anio"))
         mes = int(request.form.get("mes"))
         tipo_informe = request.form.get("tipo_informe", "mensual").strip().lower()
+        semana = request.form.get("semana", "").strip()
         comentarios = request.form.get("comentarios", "")
 
-        if tipo_informe not in {"mensual", "semanal"}:
-            return jsonify({
-                "error": "El tipo de informe seleccionado no es válido."
-            }), 400
+
+
 
         if not empresa_id:
             return jsonify({
@@ -571,12 +188,57 @@ def generar_informe():
         # DEFINIR PERÍODO
         # -------------------------------------------------
 
-        fecha_inicio = datetime(anio, mes, 1)
+        if tipo_informe == "semanal":
+            if not semana:
+                return jsonify({
+                    "error": "Debes seleccionar una semana para el informe semanal."
+                }), 400
 
-        if mes == 12:
-            fecha_termino = datetime(anio + 1, 1, 1)
+            try:
+                numero_semana = int(semana)
+            except (TypeError, ValueError):
+                return jsonify({
+                    "error": "La semana seleccionada no es válida."
+                }), 400
+
+
+                    
+            # Se utiliza la misma distribución de semanas que en el formulario:
+            # 1-7, 8-14, 15-21, 22-28 y 29 hasta el último día del mes.
+            ultimo_dia = (
+                datetime(anio + (mes // 12), (mes % 12) + 1, 1)
+                - timedelta(days=1)
+            ).day
+            total_semanas = (ultimo_dia + 6) // 7
+
+            if numero_semana < 1 or numero_semana > total_semanas:
+                return jsonify({
+                    "error": "La semana seleccionada no corresponde al mes indicado."
+                }), 400
+
+            dia_inicio = (numero_semana - 1) * 7 + 1
+            dia_fin = min(numero_semana * 7, ultimo_dia)
+
+            # Evita que se solicite una semana futura del mes en curso,
+            # aunque alguien manipule manualmente el formulario.
+            hoy = datetime.now().date()
+            if anio == hoy.year and mes == hoy.month and dia_inicio > hoy.day:
+                return jsonify({
+                    "error": "La semana seleccionada todavía no comienza."
+                }), 400
+
+            fecha_inicio = datetime(anio, mes, dia_inicio)
+            # Límite exclusivo: incluye todos los registros del último día.
+            fecha_termino = datetime(anio, mes, dia_fin) + timedelta(days=1)
+
         else:
-            fecha_termino = datetime(anio, mes + 1, 1)
+            semana = ""
+            fecha_inicio = datetime(anio, mes, 1)
+
+            if mes == 12:
+                fecha_termino = datetime(anio + 1, 1, 1)
+            else:
+                fecha_termino = datetime(anio, mes + 1, 1)
 
         # -------------------------------------------------
         # CONSULTA DE TICKETS
@@ -622,9 +284,11 @@ def generar_informe():
             )
         )
 
-        # Si se seleccionaron grupos, limitar los tickets
-        # a los profesionales pertenecientes a esos grupos.
-        if grupos_ids_int:
+        # En informes semanales se incluyen todas las tareas de la empresa
+        # dentro del período seleccionado, sin limitar por los grupos marcados.
+        # La separación por grupo y profesional se realiza al construir Word.
+        # En informes mensuales se conserva el filtro de grupos seleccionado.
+        if tipo_informe == "mensual" and grupos_ids_int:
             consulta = consulta.filter(
                 User.IdGrupo.in_(grupos_ids_int)
             )
@@ -635,6 +299,11 @@ def generar_informe():
             .order_by(Ticket.FechaApertura.asc())
             .all()
         )
+
+
+        for ticket in tickets:
+            print(f"Ticket ID: {ticket.IdTicket}, FechaApertura: {ticket.FechaApertura}, UsuarioCreacion: {ticket.UsuarioCreacion}")
+
 
         # -------------------------------------------------
         # CARGAR PLANTILLA WORD
@@ -659,27 +328,40 @@ def generar_informe():
         # -------------------------------------------------
 
         nombre_cliente = empresa.NombreEmpresa
-        print(nombre_cliente)
-        # Campo no confirmado en el modelo Empresa.
-        # Si no existe NombreServicio, utiliza NombreEmpresa.
-        nombre_servicio = "NOMBRE DEL SERVICIO"
+        nombre_servicio = (
+            getattr(empresa, "NombreServicio", None)
+            or "NOMBRE DEL SERVICIO"
+        )
 
         periodo = f"{mes:02d}/{anio}"
+        if tipo_informe == "semanal":
+            periodo += f" - Semana {numero_semana}"
 
+        hito = obtener_hito(empresa, anio, mes)
+       
+
+        if tipo_informe == "mensual":
+            tipo_informe_texto = "Mensual"
+        else:
+            if tipo_informe == "semanal":
+                tipo_informe_texto = "Semanal"
+
+        titulo = "Informe de Actividades " +  tipo_informe_texto  
+                     
         reemplazos = {
             # Se admiten ambas variantes por si el marcador de Word
             # fue escrito con distinta capitalización.
-            "%TipoInforme%": tipo_informe,
+            "%Hito%": hito,
+            "%TipoInforme%": tipo_informe_texto,
             "%NombreServicio%": nombre_servicio,
-            "%TituloInforme%": "Informe de Gestión de Tickets",
+            "%TituloInforme%": titulo + " - " + hito,
             "%Periodo%": periodo,
             "%FechaInicio%": formatear_fecha(fecha_inicio),
             "%FechaTermino%": formatear_fecha(
                 fecha_termino - timedelta(days=1)
             ),
-            "%Cliente%": nombre_cliente,
+            "%NombreCliente%": nombre_cliente,
             "%Comentarios%": comentarios,
-            "%logo cliente%": "",
         }
 
         reemplazar_variables_documento(
@@ -687,14 +369,23 @@ def generar_informe():
             reemplazos
         )
 
+        # Reemplazar %logo% / %logocliente% con el BLOB de la empresa.
+        reemplazar_logo_documento(
+            documento,
+            empresa.LogoEmpresa,
+            getattr(empresa, "LogoMimeType", None)
+        )
+
         # -------------------------------------------------
         # COMPLETAR TABLA DE ACTIVIDADES
         # -------------------------------------------------
 
-        completar_tabla_actividades(
+     
+        completar_tablas_por_profesional(
             documento,
-            tickets
-        )
+            tickets,
+            empresa)
+ 
 
         # -------------------------------------------------
         # GUARDAR Y CONVERTIR
@@ -724,6 +415,9 @@ def generar_informe():
             "archivo_pdf": archivo_pdf.name,
             "anio": anio,
             "mes": mes,
+            "semana": int(semana) if semana else None,
+            "fecha_inicio": fecha_inicio.isoformat(),
+            "fecha_termino_exclusiva": fecha_termino.isoformat(),
             "fecha_generacion": datetime.now().isoformat(),
         }
 
@@ -767,10 +461,6 @@ def generar_informe():
         }), 500
 
 
-# ---------------------------------------------------------
-# VISTA PREVIA PDF
-# ---------------------------------------------------------
-
 @informes_bp.get("/informes/preview/<informe_id>")
 @login_required
 @admin_required
@@ -793,10 +483,6 @@ def vista_previa(informe_id):
         download_name="vista_previa_informe.pdf",
     )
 
-
-# ---------------------------------------------------------
-# DESCARGAR WORD
-# ---------------------------------------------------------
 
 @informes_bp.get("/informes/download/<informe_id>")
 @login_required

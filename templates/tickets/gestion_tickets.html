@@ -204,7 +204,8 @@
 .kanban-page .kanban-columna-cabecera {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
+    gap: 10px;
     padding: 1px 2px 8px;
     margin-bottom: 8px;
     border-bottom: 1px solid #40566a;
@@ -322,6 +323,19 @@
     border-top: 1px solid #496176;
 }
 
+.kanban-page .kanban-detalles .kanban-sla-restante {
+    grid-column: 1 / -1;
+}
+.kanban-page .kanban-sla-restante .sla-countdown {
+    display: inline-flex;
+    align-items: center;
+    min-height: 20px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
 .kanban-page .kanban-detalles dt {
     color: #a9bdcd;
     font-size: 9px;
@@ -366,6 +380,340 @@
     }
 }
 
+
+
+/* =====================================================
+   TEMA CLARO UNIFICADO PARA TODA LA VISTA KANBAN
+===================================================== */
+.kanban-page {
+    color: #243447;
+}
+.kanban-page .tickets-header,
+.kanban-page .gestion-sidebar .tickets-filter-card,
+.kanban-page .kanban-resumen-item,
+.kanban-page .kanban-resumen-total,
+.kanban-page .kanban-panel,
+.kanban-page .kanban-columna,
+.kanban-page .kanban-tarjeta {
+    background: #ffffff !important;
+    border-color: #dce4ec !important;
+    color: #26384a !important;
+    box-shadow: 0 2px 8px rgba(25, 45, 65, .06);
+}
+.kanban-page .kanban-panel {
+    padding: 11px;
+}
+.kanban-page .kanban-columna {
+    background: #f6f8fb !important;
+}
+.kanban-page .kanban-columna-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: center !important;
+    gap: 10px;
+    text-align: center;
+    border-bottom-color: #dce4ec !important;
+}
+.kanban-page .kanban-titulo-columna {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-align: center;
+}
+.kanban-page .kanban-contador {
+    flex: 0 0 auto;
+}
+.kanban-page .kanban-titulo-columna h3,
+.kanban-page .kanban-tarjeta-titulo strong {
+    color: #20364b !important;
+}
+.kanban-page .kanban-contador {
+    background: #e8eef4 !important;
+    color: #344b60 !important;
+}
+.kanban-page .kanban-tarjeta {
+    background: #ffffff !important;
+    border-color: #dce4ec !important;
+    color: #26384a !important;
+}
+.kanban-page .kanban-tarjeta:hover {
+    border-color: #8ba8c2 !important;
+    box-shadow: 0 4px 12px rgba(25, 45, 65, .10);
+}
+.kanban-page .kanban-ticket-etiqueta,
+.kanban-page .kanban-detalles dt {
+    color: #64788b !important;
+}
+.kanban-page .kanban-ticket-id {
+    background: #edf3f8 !important;
+    border-color: #cfdae5 !important;
+    color: #29445e !important;
+}
+.kanban-page .kanban-descripcion {
+    color: #526579 !important;
+}
+.kanban-page .kanban-detalles {
+    border-top-color: #e3eaf0 !important;
+}
+.kanban-page .kanban-detalles dd {
+    color: #26384a !important;
+}
+.kanban-page .kanban-vacio {
+    color: #718397 !important;
+}
+.kanban-page .kanban-columna.arrastre-activo {
+    background: #edf5fc !important;
+    border-color: #8baecb !important;
+}
+.kanban-page .kanban-resumen-lista:hover {
+    background: #f4f9f1 !important;
+}
+.kanban-page .kanban-sla-primera-fila {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    margin: 0 0 7px;
+    padding: 5px 7px;
+    border: 1px solid #e1e8ef;
+    border-radius: 6px;
+    background: #f7f9fc;
+}
+.kanban-page .sla-restante-label {
+    flex: 0 0 auto;
+    color: #64788b;
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .3px;
+}
+.kanban-page .sla-restante-valor {
+    min-width: 0;
+    text-align: right;
+    color: #26384a;
+    font-size: 10px;
+    overflow-wrap: anywhere;
+}
+.kanban-page .kanban-sla-primera-fila .sla-countdown {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 22px;
+    padding: 3px 8px;
+    border: 1px solid #d6e0e9;
+    border-radius: 5px;
+    background: #edf2f7;
+    color: #344b60;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+.kanban-page .kanban-sla-primera-fila .sla-countdown.sla-verde {
+    background: #eaf6ed;
+    border-color: #b8dfc1;
+    color: #246b38;
+}
+.kanban-page .kanban-sla-primera-fila .sla-countdown.sla-amarillo {
+    background: #fff6df;
+    border-color: #f0d78e;
+    color: #8a6200;
+}
+.kanban-page .kanban-sla-primera-fila .sla-countdown.sla-rojo {
+    background: #fdecec;
+    border-color: #efbcbc;
+    color: #a52d2d;
+}
+.kanban-page .kanban-sla-primera-fila .sla-countdown.sla-neutral {
+    background: #edf2f7 !important;
+    border-color: #d6e0e9 !important;
+    color: #526579 !important;
+}
+.kanban-page .ticket-history-button {
+    color: #315d83;
+    background: #edf4fa;
+    border: 1px solid #d5e2ee;
+}
+@media (max-width: 520px) {
+    .kanban-page .kanban-sla-primera-fila {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .kanban-page .sla-restante-valor {
+        text-align: left;
+    }
+}
+
+
+/* SLA integrado en la misma fila del identificador y título del ticket */
+.kanban-page .kanban-tarjeta-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+}
+.kanban-page .kanban-tarjeta-top .kanban-tarjeta-titulo {
+    flex: 1 1 120px;
+    min-width: 55px;
+}
+.kanban-page .kanban-tarjeta-top .kanban-tarjeta-titulo strong {
+    color: #26384a !important;
+    -webkit-line-clamp: 2;
+}
+.kanban-page .kanban-sla-inline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    gap: 4px;
+    max-width: 46%;
+    min-width: 0;
+    padding: 3px 5px;
+    border: 1px solid #d6e0e9;
+    border-radius: 6px;
+    background: #f5f8fb;
+}
+.kanban-page .kanban-sla-inline .sla-restante-label {
+    color: #64788b !important;
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: .25px;
+}
+.kanban-page .kanban-sla-inline .sla-restante-valor {
+    min-width: 0;
+    text-align: right;
+    color: #344b60;
+    font-size: 9px;
+    line-height: 1.2;
+}
+.kanban-page .kanban-sla-inline .sla-countdown {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 20px;
+    max-width: 100%;
+    padding: 2px 6px;
+    border: 1px solid #d6e0e9;
+    border-radius: 4px;
+    background: #edf2f7;
+    color: #526579;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1.15;
+    white-space: nowrap;
+}
+.kanban-page .kanban-sla-inline .sla-countdown.sla-verde {
+    background: #e8f5eb !important;
+    border-color: #a9d7b4 !important;
+    color: #216b35 !important;
+}
+.kanban-page .kanban-sla-inline .sla-countdown.sla-amarillo {
+    background: #fff4d6 !important;
+    border-color: #edcf78 !important;
+    color: #805b00 !important;
+}
+.kanban-page .kanban-sla-inline .sla-countdown.sla-rojo,
+.kanban-page .kanban-sla-inline .sla-countdown.sla-vencido {
+    background: #fde8e8 !important;
+    border-color: #e9aaaa !important;
+    color: #a32323 !important;
+}
+.kanban-page .kanban-sla-inline .sla-countdown.sla-fuera-horario {
+    border-style: dashed !important;
+    opacity: .85;
+}
+.kanban-page .kanban-sla-inline .sla-countdown.sla-neutral {
+    background: #edf2f7;
+    border-color: #d6e0e9;
+    color: #526579;
+}
+@media (max-width: 520px) {
+    .kanban-page .kanban-tarjeta-top {
+        gap: 4px;
+    }
+    .kanban-page .kanban-sla-inline {
+        max-width: 42%;
+        padding: 2px 4px;
+    }
+    .kanban-page .kanban-sla-inline .sla-restante-label {
+        display: none;
+    }
+}
+
+
+
+/* Centrar las tarjetas del resumen general superior (no las columnas Kanban) */
+.kanban-page .kanban-resumen-item,
+.kanban-page .kanban-resumen-total,
+.kanban-page .kanban-resumen-lista {
+    justify-content: center;
+    text-align: center;
+}
+.kanban-page .kanban-resumen-item > div,
+.kanban-page .kanban-resumen-total {
+    align-items: center;
+}
+.kanban-page .kanban-resumen-lista > div {
+    text-align: center;
+}
+.kanban-page .kanban-resumen-lista .kanban-resumen-icon {
+    flex: 0 0 32px;
+}
+
+/* Franja destacada para la primera fila de cada tarjeta */
+.kanban-page .kanban-tarjeta-top {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 36px;
+    padding: 6px 8px;
+    margin: -1px -1px 9px;
+    width: calc(100% + 2px);
+    border: 1px solid #d9e5ef;
+    border-left: 3px solid #6b91b3;
+    border-radius: 7px;
+    background: linear-gradient(90deg, #edf4fa 0%, #f7fafd 100%);
+}
+.kanban-page .kanban-tarjeta-top .kanban-ticket-etiqueta,
+.kanban-page .kanban-tarjeta-top .kanban-ticket-id {
+    flex: 0 0 auto;
+}
+.kanban-page .kanban-tarjeta-top .kanban-ticket-etiqueta {
+    color: #55728d;
+    font-weight: 700;
+}
+.kanban-page .kanban-tarjeta-top .kanban-ticket-id {
+    color: #294d6c;
+    font-weight: 800;
+}
+.kanban-page .kanban-tarjeta-top .kanban-tarjeta-titulo strong {
+    color: #203b53 !important;
+}
+.kanban-page .kanban-tarjeta-top .kanban-arrastrar {
+    flex: 0 0 auto;
+    color: #6c8296;
+}
+@media (max-width: 520px) {
+    .kanban-page .kanban-tarjeta-top {
+        margin: -1px -1px 8px;
+        width: calc(100% + 2px);
+        padding: 5px 6px;
+    }
+}
+
+/* Mantener alineados a la izquierda los encabezados de las 3 columnas Kanban */
+.kanban-page .kanban-columna-cabecera {
+    justify-content: flex-start !important;
+    text-align: left !important;
+}
+.kanban-page .kanban-titulo-columna {
+    justify-content: flex-start !important;
+    text-align: left !important;
+}
+.kanban-page .kanban-columna-cabecera .kanban-contador {
+    margin-left: 0;
+}
 </style>
 
 
@@ -626,6 +974,40 @@
                         <div class="kanban-tarjeta-titulo">
                             <strong>{{ ticket.Titulo }}</strong>
                         </div>
+                        <span class="kanban-sla-inline" title="Tiempo restante del SLA">
+                            <span class="sla-restante-label">SLA</span>
+                            <span class="sla-restante-valor">
+                                {% set sla_config = ticket.sla_config %}
+                                {% set sla_datos = datos_sla_por_ticket[ticket.IdTicket] %}
+                                <span class="sla-countdown sla-neutral"
+                                  data-estado="{{ ticket.Estado }}"
+                                  data-tiene-sla="{{ 'true' if sla_config else 'false' }}"
+                                  data-fecha-en-progreso="{{ (ticket.FechaEnProgreso.timestamp() * 1000)|int if ticket.FechaEnProgreso else '' }}"
+                                  data-minutos-sla="{{ sla_config.TiempoRespuestaMinutos if sla_config else '' }}"
+                                  data-segundos-restantes="{{ sla_datos.segundos_restantes if sla_datos.segundos_restantes is not none else '' }}"
+                                  data-sla-en-horario="{{ 'true' if sla_datos.sla_en_horario else 'false' }}"
+                                  data-es24x7="{{ 'true' if sla_config and sla_config.Es24x7 else 'false' }}"
+                                  data-lunes-jueves-activo="{{ 'true' if sla_config and sla_config.LunesJuevesActivo else 'false' }}"
+                                  data-lunes-jueves-hora-inicio="{{ sla_config.LunesJuevesHoraInicio if sla_config else '09:00' }}"
+                                  data-lunes-jueves-hora-fin="{{ sla_config.LunesJuevesHoraFin if sla_config else '18:00' }}"
+                                  data-viernes-activo="{{ 'true' if sla_config and sla_config.ViernesActivo else 'false' }}"
+                                  data-viernes-hora-inicio="{{ sla_config.ViernesHoraInicio if sla_config else '09:00' }}"
+                                  data-viernes-hora-fin="{{ sla_config.ViernesHoraFin if sla_config else '18:00' }}"
+                                  data-pct-verde="{{ sla_config.PorcentajeVerde if sla_config else 70 }}"
+                                  data-pct-amarillo="{{ sla_config.PorcentajeAmarillo if sla_config else 30 }}"
+                                  data-server-now="{{ server_now_epoch_ms }}"
+                                  data-server-now-local="{{ server_now_local }}">
+                                {% if not sla_config %}Sin SLA
+                                {% elif ticket.Estado == 'Abierto' %}Sin iniciar
+                                {% elif ticket.Estado == 'Cerrado' %}Finalizado
+                                {% elif ticket.Estado == 'En Progreso' and not ticket.FechaEnProgreso %}Sin fecha de inicio
+                                {% elif ticket.Estado == 'En Progreso' and not sla_config.TiempoRespuestaMinutos %}SLA sin duración
+                                {% elif ticket.Estado == 'En Progreso' %}Calculando…
+                                {% else %}{{ ticket.Estado }}{% endif %}
+                                </span>
+                            </span>
+                        </span>
+
                         <span class="kanban-arrastrar"
                               title="Arrastrar ticket">
                             ⠿
@@ -680,6 +1062,24 @@
                                 {{ ticket.TotalHH if ticket.TotalHH is not none else 'No ingresadas' }}
                             </dd>
                         </div>
+                        <DIV>
+                            <dt>
+
+                            </dt>
+                            <dd class="kanban-total-hh">
+                              <button
+                                type="button"
+                                class="ticket-history-button"
+                                data-ticket-id="{{ ticket.IdTicket }}"
+                                data-url="{{ url_for('tickets.historial_ticket', ticket_id=ticket.IdTicket) }}"
+                                title="Ver historial del ticket #{{ ticket.IdTicket }}">
+                                <i class="fas fa-history"></i>
+                                Historial
+                            </button>
+
+                            </dd>
+                        </DIV>
+
                     </dl>
                 </article>
                 {% endfor %}
@@ -966,5 +1366,7 @@ document.addEventListener("DOMContentLoaded", () => {
     actualizarContadores();
 });
 </script>
+<script src="{{ url_for('static', filename='js/sla_contador.js') }}"></script>
 <script src="{{ url_for('static', filename='js/ticket_user_filter.js') }}"></script>
+<script src="{{ url_for('static', filename='js/ticket_historial.js') }}"></script>
 {% endblock %}

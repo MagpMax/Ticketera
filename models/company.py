@@ -6,6 +6,14 @@ class Empresa(db.Model):
 
     IdEmpresa = db.Column(db.Integer, primary_key=True)
     NombreEmpresa = db.Column(db.String(200), unique=True, nullable=False)
+    NombreServicio = db.Column(
+        db.String(200),
+        nullable=False,
+        default=""
+    )
+    FechaInicio = db.Column(db.Date, nullable=True)
+    LogoEmpresa = db.Column(db.LargeBinary, nullable=True)
+    LogoMimeType = db.Column(db.String(50), nullable=True)
 
     grupos = db.relationship(
         "GrupoTrabajo",

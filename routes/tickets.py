@@ -3,6 +3,12 @@ import io
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
+from flask import jsonify
+from flask_login import login_required
+from models import db
+from models.ticket import Ticket
+from models.ticket_historial import TicketHistorialEstado
+
 
 from flask import (
     Blueprint,
@@ -780,9 +786,29 @@ def gestion_tickets():
         empresas,
         usuarios
     ) = _consulta_tickets_filtrada(incluir_estado=False)
-    tickets = consulta.order_by(
-        Ticket.IdTicket.desc()
-    ).all() if not errores else []
+    # Carga la configuración SLA para evitar consultas adicionales por ticket.
+    if not errores:
+        consulta = consulta.options(joinedload(Ticket.sla_config))
+        tickets = consulta.order_by(Ticket.IdTicket.desc()).all()
+    else:
+        tickets = []
+
+    # Replica el cálculo utilizado en Listar Tickets para mantener
+    # el mismo contador, horario y semáforo SLA en la vista Kanban.
+    ahora_sla = datetime.now()
+    datos_sla_por_ticket = {}
+    for ticket in tickets:
+        sla = ticket.sla_config
+        datos_sla_por_ticket[ticket.IdTicket] = {
+            "segundos_restantes": (
+                _segundos_restantes_sla(ticket, ahora_sla)
+                if ticket.Estado == "En Progreso" else None
+            ),
+            "sla_en_horario": (
+                esta_en_horario_sla(ahora_sla, sla)
+                if sla is not None else False
+            )
+        }
 
     return render_template(
         "tickets/gestion_tickets.html",
@@ -792,7 +818,10 @@ def gestion_tickets():
         empresas=empresas,
         usuarios=usuarios,
         tipos_ticket=_obtener_tipos_ticket(),
-        etiquetas_sla=dict(TIPOS_SLA)
+        etiquetas_sla=dict(TIPOS_SLA),
+        server_now_epoch_ms=int(ahora_sla.timestamp() * 1000),
+        server_now_local=ahora_sla.isoformat(timespec="milliseconds"),
+        datos_sla_por_ticket=datos_sla_por_ticket
     ), 400 if errores else 200
 
 
@@ -1372,3 +1401,52 @@ def guardar_ticket(ticket_id=None):
         if origen_edicion == "tablero"
         else "tickets.listar_tickets"
     ))
+
+
+
+@ticket_bp.route("/<int:ticket_id>/historial", methods=["GET"])
+@login_required
+def historial_ticket(ticket_id):
+
+    ticket = Ticket.query.get_or_404(ticket_id)
+
+    # Validar permisos de acceso al ticket
+    if not current_user.EsAdministrador:
+
+        if current_user.EsCliente:
+            usuario_creacion = ticket.usuario_creacion
+
+            if (
+                usuario_creacion is None
+                or usuario_creacion.IdEmpresa != current_user.IdEmpresa
+            ):
+                abort(403)
+
+        elif ticket.UsuarioCreacion != current_user.IdUsuario:
+            abort(403)
+
+    movimientos = (
+        TicketHistorialEstado.query
+        .filter_by(IdTicket=ticket_id)
+        .order_by(TicketHistorialEstado.FechaCambio.desc())
+        .all()
+    )
+
+    historial = []
+
+    for movimiento in movimientos:
+        historial.append({
+            "estado_anterior": movimiento.EstadoAnterior or "—",
+            "estado_nuevo": movimiento.EstadoNuevo or "—",
+            "fecha_cambio": (
+                movimiento.FechaCambio.strftime("%d-%m-%Y %H:%M")
+                if movimiento.FechaCambio else ""
+            ),
+            "usuario": (
+                movimiento.usuario.Usuario
+                if movimiento.usuario else "Sistema"
+            ),
+            "observacion": movimiento.Observacion or ""
+        })
+
+    return jsonify({"historial": historial})

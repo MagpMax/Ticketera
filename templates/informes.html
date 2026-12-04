@@ -99,12 +99,13 @@
                     </select>
                 </div>
 
-                <div class="informe-campo" id="campo-semana" hidden>
-                    <label for="semana">Semana</label>
-                    <select id="semana" name="semana" disabled>
-                    </select>
+                <fieldset class="informe-campo informe-semana" id="campo-semana" hidden disabled>
+                    <legend>Semana</legend>
+                    <div id="semanas-opciones" class="informe-semanas-opciones" role="radiogroup"
+                         aria-label="Semanas disponibles del mes">
+                    </div>
                     <small class="informe-semana-ayuda">Selecciona la semana del mes que se incluirá en el informe.</small>
-                </div>
+                </fieldset>
 
                 <button type="button" class="informe-generar-btn" id="abrir-modal-comentarios">
                     <span aria-hidden="true">▣</span>
@@ -624,6 +625,45 @@
 #campo-semana[hidden] {
     display: none !important;
 }
+.informe-semana {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.informe-semana legend {
+    margin-bottom: 7px;
+    color: #263445;
+    font-size: 12px;
+    font-weight: 700;
+}
+.informe-semanas-opciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.informe-semana-opcion {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 6px 10px;
+    border: 1px solid #ccd6df;
+    border-radius: 7px;
+    background: #fff;
+    color: #263445;
+    font-size: 11px;
+    cursor: pointer;
+}
+.informe-semana-opcion:has(input:checked) {
+    border-color: #3d8d18;
+    background: #eef6e5;
+    color: #285f12;
+}
+.informe-semana-opcion input {
+    margin: 0;
+    accent-color: #3d8d18;
+}
 .informe-semana-ayuda {
     color: #718093;
     font-size: 10px;
@@ -778,34 +818,38 @@
 
     const anioSelect = document.getElementById("anio");
     const mesSelect = document.getElementById("mes");
-    const semanaSelect = document.getElementById("semana");
     const campoSemana = document.getElementById("campo-semana");
+    const semanasOpciones = document.getElementById("semanas-opciones");
     const radiosTipoInforme = document.querySelectorAll('input[name="tipo_informe"]');
-    if (!anioSelect || !mesSelect || !semanaSelect || !campoSemana) return;
+
+    if (!anioSelect || !mesSelect || !campoSemana || !semanasOpciones) return;
 
     function obtenerTipoInforme() {
-        return document.querySelector('input[name="tipo_informe"]:checked')?.value || "mensual";
+        return document.querySelector('input[name="tipo_informe"]:checked')?.value || "Mensual";
     }
 
     function actualizarSemanas() {
-        const tipo = obtenerTipoInforme();
-        const esSemanal = tipo === "semanal";
+        const esSemanal = obtenerTipoInforme().toLowerCase() === "semanal";
 
         campoSemana.hidden = !esSemanal;
-        semanaSelect.disabled = !esSemanal;
-        semanaSelect.required = esSemanal;
+        campoSemana.disabled = !esSemanal;
 
         if (!esSemanal) {
-            semanaSelect.value = "";
+            semanasOpciones.replaceChildren();
             return;
         }
 
         const anio = Number(anioSelect.value);
         const mes = Number(mesSelect.value);
+        if (!anio || !mes) {
+            semanasOpciones.replaceChildren();
+            return;
+        }
+
         const ultimoDia = new Date(anio, mes, 0).getDate();
 
-        // Se divide el mes en bloques consecutivos de siete días:
-        // 1-7, 8-14, 15-21, 22-28 y, cuando existe, 29 al último día.
+        // El mes se divide en períodos consecutivos: 1-7, 8-14,
+        // 15-21, 22-28 y 29 hasta el último día del mes.
         const semanas = [
             { numero: 1, desde: 1, hasta: 7 },
             { numero: 2, desde: 8, hasta: 14 },
@@ -817,22 +861,51 @@
             semanas.push({ numero: 5, desde: 29, hasta: ultimoDia });
         }
 
-        const semanaAnterior = semanaSelect.value;
-        semanaSelect.replaceChildren();
+        const ahora = new Date();
+        const esMesActual = anio === ahora.getFullYear() &&
+                            mes === ahora.getMonth() + 1;
 
-        semanas.forEach(function (semana) {
+        // Para el mes actual solo se muestran semanas cuyo inicio ya llegó.
+        // En meses anteriores se muestran todas las semanas del mes.
+        const semanasDisponibles = esMesActual
+            ? semanas.filter(semana => semana.desde <= ahora.getDate())
+            : semanas;
+
+        const semanaAnterior = semanasOpciones.querySelector(
+            'input[name="semana"]:checked'
+        )?.value;
+
+        semanasOpciones.replaceChildren();
+
+        semanasDisponibles.forEach(function (semana) {
             const hasta = Math.min(semana.hasta, ultimoDia);
-            const opcion = new Option(
-                `Semana ${semana.numero} (${semana.desde} al ${hasta})`,
-                String(semana.numero)
-            );
-            semanaSelect.add(opcion);
+            const etiqueta = document.createElement("label");
+            etiqueta.className = "informe-semana-opcion";
+
+            const radio = document.createElement("input");
+            radio.type = "radio";
+            radio.name = "semana";
+            radio.value = String(semana.numero);
+            radio.required = true;
+
+            const texto = document.createElement("span");
+            texto.textContent = `Semana ${semana.numero} (${semana.desde} al ${hasta})`;
+
+            etiqueta.append(radio, texto);
+            semanasOpciones.append(etiqueta);
         });
 
-        if (semanas.some(s => String(s.numero) === semanaAnterior)) {
-            semanaSelect.value = semanaAnterior;
-        } else {
-            semanaSelect.value = "1";
+        if (semanasDisponibles.length > 0) {
+            const valorSeleccionado = semanasDisponibles.some(
+                semana => String(semana.numero) === semanaAnterior
+            )
+                ? semanaAnterior
+                : String(semanasDisponibles[semanasDisponibles.length - 1].numero);
+
+            const radioSeleccionado = semanasOpciones.querySelector(
+                `input[name="semana"][value="${valorSeleccionado}"]`
+            );
+            if (radioSeleccionado) radioSeleccionado.checked = true;
         }
     }
 
@@ -861,10 +934,13 @@
     if (mesSeleccionado) mesSelect.value = mesSeleccionado.padStart(2, "0");
     else mesSelect.value = mesActual;
 
-    // Mensual es la opción inicial; la semana se calcula al cambiar a Semanal.
-    const tipoInicial = "{{ tipo_informe|default('mensual') }}";
-    const radioInicial = document.querySelector(`input[name="tipo_informe"][value="${tipoInicial}"]`);
+    // Mantiene la periodicidad recibida del servidor, si existe.
+    const tipoInicial = "{{ tipo_informe|default('Mensual') }}";
+    const radioInicial = Array.from(radiosTipoInforme).find(
+        radio => radio.value.toLowerCase() === tipoInicial.toLowerCase()
+    );
     if (radioInicial) radioInicial.checked = true;
+
     actualizarSemanas();
 })();
 </script>

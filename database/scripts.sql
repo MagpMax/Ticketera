@@ -1,6 +1,10 @@
  CREATE TABLE "Empresas" (
 	"IdEmpresa" INTEGER NOT NULL, 
 	"NombreEmpresa" VARCHAR(200) NOT NULL, 
+	"NombreServicio" VARCHAR(200) NOT NULL DEFAULT '',
+	"FechaInicio" DATE,
+	"LogoEmpresa" BLOB,
+	"LogoMimeType" VARCHAR(50),
 	PRIMARY KEY ("IdEmpresa"), 
 	UNIQUE ("NombreEmpresa")
 );

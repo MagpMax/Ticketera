@@ -2991,3 +2991,229 @@ body:has(.tickets-page) .page-content {
         min-width: 100%;
     }
 }
+/* Logo de empresa en listado de mantenimientos */
+/* =========================================
+   MANTENCIÓN DE EMPRESAS
+   Alineación uniforme de columnas y logos
+========================================= */
+
+.empresas-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+
+/* Encabezados y celdas */
+.empresas-table th,
+.empresas-table td {
+    box-sizing: border-box;
+    padding: 12px 14px;
+    vertical-align: middle;
+    text-align: left;
+}
+
+/* Encabezado */
+.empresas-table thead th {
+    height: 54px;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+/* Empresa */
+.empresas-table td:first-child {
+    text-align: left;
+}
+
+.empresas-table .empresa-identificador {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.empresas-table .empresa-identificador > span:last-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Nombre del servicio */
+.empresas-table td:nth-child(2) {
+    overflow-wrap: break-word;
+}
+
+/* Columna logo */
+.empresas-table th:nth-child(3),
+.empresas-table td:nth-child(3) {
+    text-align: center;
+}
+
+.empresas-table .empresa-logo-cell {
+    height: 72px;
+    padding: 8px 12px;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.empresas-table .empresa-logo-img {
+    display: block;
+    width: 100%;
+    max-width: 110px;
+    height: 48px;
+    margin: 0 auto;
+    object-fit: contain;
+    object-position: center;
+}
+
+.empresas-table .empresa-logo-sin-imagen {
+    display: inline-block;
+    color: #8793a0;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+/* Fecha */
+.empresas-table th:nth-child(4),
+.empresas-table td:nth-child(4) {
+    white-space: nowrap;
+}
+
+/* Acciones */
+.empresas-table th:last-child,
+.empresas-table td:last-child {
+    text-align: center;
+}
+
+.empresas-table .usuarios-row-actions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+}
+
+.empresas-table .usuarios-row-actions form {
+    margin: 0;
+}
+
+/* Filas uniformes */
+.empresas-table tbody tr {
+    height: 72px;
+}
+
+/* Adaptación para pantallas pequeñas */
+@media (max-width: 900px) {
+    .empresas-table {
+        min-width: 850px;
+    }
+
+    .usuarios-table-wrapper {
+        overflow-x: auto;
+    }
+}
+/* ==========================================
+   FORMULARIO EMPRESA - ESTILO CLARO
+========================================== */
+
+.contenedor-mantenimientos .empresas-page {
+    background: #f3f6f8 !important;
+    color: #18324a !important;
+}
+
+/* Tarjeta principal */
+.contenedor-mantenimientos .empresas-page .usuario-form-card {
+    background: #ffffff !important;
+    border: 1px solid #dce3e9 !important;
+    border-radius: 11px !important;
+    box-shadow: 0 3px 12px rgba(24, 50, 74, .06) !important;
+    padding: 22px !important;
+}
+
+/* Encabezados */
+.contenedor-mantenimientos .empresas-page .usuarios-header h2,
+.contenedor-mantenimientos .empresas-page .usuario-form-heading h3 {
+    color: #18324a !important;
+}
+
+.contenedor-mantenimientos .empresas-page .usuarios-header p,
+.contenedor-mantenimientos .empresas-page .usuario-form-heading p {
+    color: #617080 !important;
+}
+
+/* Icono */
+.contenedor-mantenimientos .empresas-page .usuario-form-icon {
+    background: #eef6e5 !important;
+    color: #3d8d18 !important;
+}
+
+/* Campos */
+.contenedor-mantenimientos .empresas-page .usuario-form-field label {
+    color: #263445 !important;
+}
+
+.contenedor-mantenimientos .empresas-page .usuario-form-field input,
+.contenedor-mantenimientos .empresas-page .usuario-form-field select,
+.contenedor-mantenimientos .empresas-page .usuario-form-field textarea {
+    background: #ffffff !important;
+    color: #18324a !important;
+    border: 1px solid #ccd6df !important;
+    border-radius: 7px !important;
+}
+
+.contenedor-mantenimientos .empresas-page .usuario-form-field input::placeholder {
+    color: #9aa6b2 !important;
+}
+
+.contenedor-mantenimientos .empresas-page .usuario-form-field input:focus {
+    background: #ffffff !important;
+    border-color: #3d8d18 !important;
+    outline: 2px solid rgba(61, 141, 24, .12) !important;
+}
+
+/* Ayudas */
+.contenedor-mantenimientos .empresas-page .usuario-form-field small {
+    color: #718093 !important;
+}
+
+/* Acciones */
+.contenedor-mantenimientos .empresas-page .usuario-form-actions {
+    background: transparent !important;
+}
+
+.contenedor-mantenimientos .empresas-page .usuarios-btn-secondary {
+    background: #ffffff !important;
+    color: #405267 !important;
+    border: 1px solid #ccd6df !important;
+}
+
+.contenedor-mantenimientos .empresas-page .usuarios-btn-primary {
+    background: #3d8d18 !important;
+    color: #ffffff !important;
+    border: 1px solid #3d8d18 !important;
+}
+
+/* Errores */
+.contenedor-mantenimientos .empresas-page .usuarios-alert.error {
+    background: #fff1f0 !important;
+    color: #a52b25 !important;
+    border: 1px solid #f2c9c5 !important;
+}
+/* Igualar dimensiones de los botones del formulario de empresa */
+.contenedor-mantenimientos .empresas-page .usuario-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+}
+
+.contenedor-mantenimientos .empresas-page .usuario-form-actions .usuarios-btn {
+    box-sizing: border-box;
+    width: 160px;
+    min-width: 160px;
+    height: 40px;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 12px;
+    font-size: 12px;
+}
