@@ -1,11 +1,22 @@
+
+# Framework web
 Flask==3.0.0
-Flask-SQLAlchemy==3.1.1
 Flask-Login==0.6.3
+Flask-SQLAlchemy==3.1.1
+
+# Base de datos
 SQLAlchemy==2.0.25
+
+# Configuración y autenticación
 python-dotenv==1.0.0
 bcrypt==4.1.2
 msal==1.26.0
-gunicorn==21.2.0
-openpyxl==3.1.5
 pyotp==2.9.0
+
+# Generación de documentos y archivos
+openpyxl==3.1.5
+python-docx==1.2.0
 qrcode[pil]==7.4.2
+
+# Servidor de producción
+gunicorn==21.2.0
